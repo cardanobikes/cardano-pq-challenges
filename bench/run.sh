@@ -12,15 +12,17 @@ $W/target/release/cases --raw workload ${SEED:-7} > wl.bin
 I=$C/reference/include
 F="-std=c99 -O2 -fno-stack-protector -fno-jump-tables -march=x86-64 -mtune=generic -fcf-protection=none -mavx2 -mpopcnt -mbmi -mbmi2 -madx -I$I"
 cp -r $C/baseline base && (cd base && patch -p1 -s < $C/submissions/cardanobikes-scalar-tail.patch) && mv base/src rec
-build() { # name dir
+build() { # name dir [driver]
   local T=$W/obj-$1; mkdir -p $T
   for u in $2/x86_64/*.c $2/x86_64/*.S; do gcc-13 $F -c $u -o $T/$(basename $u).o; done
-  gcc-13 -O2 $H/drv.c $T/*.o -o $W/v-$1
+  gcc-13 -O2 ${3:-$H/drv.c} $T/*.o -o $W/v-$1
 }
 names="rec"; build rec rec
 for p in $H/variants/*.patch; do n=$(basename $p .patch); rm -rf $n; cp -r rec $n
   [ -s $p ] && (cd $n && patch -p1 -s < $p); build $n $n; names="$names $n"; done
 CPU=$(($(nproc)-1))
+if [ -s $H/prof.patch ]; then rm -rf prof; cp -r rec prof; (cd prof && patch -p1 -s < $H/prof.patch); build prof prof $H/drvp.c
+  echo "== profile (rdtsc probes, rec) =="; taskset -c $CPU $W/v-prof wl.bin 10; fi
 for r in $(seq 1 ${ROUNDS:-15}); do for n in $names; do
   taskset -c $CPU $W/v-$n wl.bin 10 | awk -v n=$n '{if($1!="ok=768/1024"){print "WRONG",n,$1 > "/dev/stderr"; exit 1} print n, $3, $5}' >> res.txt; done; done
 python3 - <<'PY'
