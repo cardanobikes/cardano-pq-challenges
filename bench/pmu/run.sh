@@ -2,7 +2,7 @@
 # PMU probe on the x4 Keccak call: core cycles, instructions and raw events.
 set -uo pipefail
 H=$(cd "$(dirname "$0")/.." && pwd); R=$1; I=$2; T=$(mktemp -d)
-echo "pmu paranoid=$(cat /proc/sys/kernel/perf_event_paranoid 2>/dev/null)"
+sudo -n sysctl -q kernel.perf_event_paranoid=-1 2>/dev/null; echo "pmu paranoid=$(cat /proc/sys/kernel/perf_event_paranoid 2>/dev/null)"
 gcc-13 -std=c99 -O2 -march=x86-64 -mavx2 -I$R/x86_64 -I$R -I$I -c $R/x86_64/stream_avx2.S -o $T/s.o
 python3 - $R/x86_64/orbit.inc $T/t.c <<'PY'
 import sys,re
