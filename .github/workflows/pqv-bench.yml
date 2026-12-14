@@ -15,7 +15,6 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - run: lscpu | grep 'Model name' | tee zip.txt; bench/zip/run.sh | tee -a zip.txt
       - run: bench/run.sh | tee out.txt
       - run: |
-          { echo "### shard ${{ matrix.shard }}"; echo '```'; cat zip.txt; grep "Model name" out.txt; grep -A9 "== profile" out.txt; tail -n 20 out.txt | grep speedup; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          { echo "### shard ${{ matrix.shard }}"; echo '```'; grep "Model name" out.txt; grep -A14 "== x4 sched" out.txt; grep -A9 "== profile" out.txt; tail -n 20 out.txt | grep speedup; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
