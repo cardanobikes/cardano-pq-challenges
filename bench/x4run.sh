@@ -20,7 +20,7 @@ PY
 mk rec $R/x86_64/stream_avx2.S; names=rec
 for f in $H/x4sched/*.S; do n=$(basename $f .S); mk $n $f; names="$names $n"; done
 CPU=$(($(nproc)-1))
-for r in 1 2 3 4 5; do for n in $names; do echo "$n $(taskset -c $CPU $T/x-$n)"; done; done > $T/res
+for r in 1 2 3; do for n in $names; do echo "$n $(taskset -c $CPU $T/x-$n)"; done; done > $T/res
 python3 - $T/res <<'PY'
 import sys,collections,statistics
 d=collections.defaultdict(list); chk={}
@@ -28,6 +28,8 @@ for l in open(sys.argv[1]):
     p=l.split(); d[p[0]].append(float(p[1])); chk[p[0]]=p[-1]
 b=statistics.median(d['rec']); bad=[n for n in chk if chk[n]!=chk['rec']]
 print("x4 rec median %.1f TSC; wrong checksums: %s"%(b,bad))
+for n,v in sorted(d.items()):
+    print("x4all %s %.1f"%(n,statistics.median(v)))
 for n,v in sorted(d.items(), key=lambda kv: statistics.median(kv[1]))[:15]:
     print("x4 %-14s %.1f  %.4f"%(n,statistics.median(v),b/statistics.median(v)))
 PY
