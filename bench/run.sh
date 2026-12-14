@@ -22,6 +22,7 @@ for p in $H/variants/*.patch; do n=$(basename $p .patch); rm -rf $n; cp -r rec $
   [ -s $p ] && (cd $n && patch -p1 -s < $p); build $n $n; names="$names $n"; done
 CPU=$(($(nproc)-1))
 if ls $H/x4sched/*.S >/dev/null 2>&1; then echo "== x4 schedules =="; $H/x4run.sh $W/rec $I; fi
+if ls $H/nttsched/*.S >/dev/null 2>&1; then echo "== ntt schedules =="; $H/nttrun.sh $W/rec $I; fi
 if [ -s $H/prof.patch ]; then rm -rf prof; cp -r rec prof; (cd prof && patch -p1 -s < $H/prof.patch); build prof prof $H/drvp.c
   echo "== profile (rdtsc probes, rec) =="; taskset -c $CPU $W/v-prof wl.bin 10; fi
 for r in $(seq 1 ${ROUNDS:-15}); do for n in $names; do
