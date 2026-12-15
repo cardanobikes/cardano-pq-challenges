@@ -1,0 +1,30 @@
+#!/bin/bash
+# Accept-style scoring with the judge's own bench (paired CPU time vs the reference, per tree),
+# like Accept: each tree is scored in the same job, same machine, same seed; ratios vs the first tree.
+# bench/judge.list: "name submission [overpatch]" (overpatch is -p1 against the tree's src/).
+set -uo pipefail
+H=$(cd "$(dirname "$0")" && pwd); W=$PWD/jw; mkdir -p $W; cd $W
+lscpu | grep -E "Model name" | cut -c1-100
+git clone -q --depth 1 https://github.com/Ryun1/improve.blue up
+C=$W/up/challenges/mldsa44-verify
+(cd $C && ./setup.sh > $W/setup.json 2> $W/setup.err) || { tail -5 $W/setup.err; cat $W/setup.json; exit 1; }
+names=()
+while read -r n sub over; do
+  [ -z "$n" ] && continue
+  rm -rf $W/t_$n; cp -r $C/baseline $W/t_$n
+  (cd $W/t_$n && patch -p1 -s < $C/submissions/$sub.patch) || { echo "patch $n failed"; exit 1; }
+  if [ -n "${over:-}" ]; then (cd $W/t_$n/src && patch -p1 -s < $H/../$over) || { echo "overpatch $n failed"; exit 1; }; fi
+  names+=($n)
+done < $H/judge.list
+SH=${SHARD:-1}
+for i in 1 2; do seed=$((SH*1000+i))
+  for n in "${names[@]}"; do
+    rm -rf $C/candidate/src; mkdir -p $C/candidate; cp -r $W/t_$n/src $C/candidate/src
+    (cd $C && ./build.sh > $W/build_$n.json 2>&1) || { echo "build $n failed"; tail -3 $W/build_$n.json; continue; }
+    (cd $C && CB_SEED=$seed ./bench/run > $W/b_${n}_$seed.json 2>$W/b_${n}_$seed.err)
+    python3 -c "
+import json,sys
+d=json.load(open('$W/b_${n}_$seed.json')); m=d.get('metrics',d)
+print('judge seed $seed $n speedup', m.get('speedup'), 'guard', m.get('guard'), 'portable', m.get('portable_speedup'))" || { echo "bench $n seed $seed failed"; head -c 400 $W/b_${n}_$seed.json; }
+  done
+done

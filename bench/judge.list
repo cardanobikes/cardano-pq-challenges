@@ -1,0 +1,3 @@
+rec cardanobikes-fifth-state
+shift lisicky-shift
+c22k cardanobikes-fifth-state bench/variants/c22k.patch

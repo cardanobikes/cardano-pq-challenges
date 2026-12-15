@@ -10,11 +10,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-      - run: ROUNDS=9 bench/run.sh | tee out.txt
+      - run: if [ -x bench/judge.sh ]; then SHARD=${{ matrix.shard }} bench/judge.sh | tee out.txt; else ROUNDS=9 bench/run.sh | tee out.txt; fi
       - run: |
-          { echo "### shard ${{ matrix.shard }}"; echo '```'; grep "Model name" out.txt || true; grep -A12 "== profile" out.txt || true; grep "^co " out.txt || true; grep "^phase " out.txt || true; grep "speedup vs rec" out.txt || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          { echo "### shard ${{ matrix.shard }}"; echo '```'; grep "Model name" out.txt || true; grep -A12 "== profile" out.txt || true; grep "^co " out.txt || true; grep "^phase " out.txt || true; grep "speedup vs rec" out.txt || true; grep "^judge " out.txt || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
