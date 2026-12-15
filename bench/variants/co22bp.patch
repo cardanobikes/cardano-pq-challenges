@@ -1,16 +1,16 @@
-diff -ruN a/lanes.h co22/lanes.h
---- a/lanes.h	2026-12-15 11:24:54.501225373 -0600
-+++ co22/lanes.h	2026-12-15 11:24:54.445774627 -0600
+diff -ruN a/lanes.h bp/lanes.h
+--- a/lanes.h	2026-12-15 11:34:21.868463077 -0600
++++ bp/lanes.h	2026-12-15 11:34:21.877244884 -0600
 @@ -1,6 +1,15 @@
  /* SPDX-License-Identifier: Apache-2.0 OR ISC OR MIT */
  #if defined(PQV_NATIVE_X86_64)
 -#define PQ_TAPE_WORDS 589
-+/* Six 112-word matrix slots, then the tr, mu and two spare output areas. */
-+#define PQ_TAPE_WORDS 785
-+#define PQ_TR 676
-+#define PQ_MU 704
-+/* The fifth Keccak state rides along the four-state permutation:
-+ * stream_co reads src, writes dst and swaps them every round. */
++/* Seven 112-word matrix slots, then the tr, mu and final-hash areas. */
++#define PQ_TAPE_WORDS 869
++#define PQ_TR 788
++#define PQ_MU 816
++/* The fifth Keccak state: stream_co reads src, writes dst and swaps them
++ * every round (the third field is not used). */
 +typedef struct {
 +  uint64_t *src, *dst;
 +  const uint64_t *rc;
@@ -31,22 +31,10 @@ diff -ruN a/lanes.h co22/lanes.h
    /* Separate the dot-product inputs by a non-page-sized stride. */
    mld_polyvecl z;
    MLD_ALIGN uint8_t hash[832];
-diff -ruN a/lanes.inc co22/lanes.inc
---- a/lanes.inc	2026-12-15 11:24:54.501232500 -0600
-+++ co22/lanes.inc	2026-12-15 11:24:54.492329791 -0600
-@@ -462,7 +462,11 @@
- #endif
- static MLD_INLINE int pq_finish(pq_workspace *w, const uint8_t *sig)
- {
-+#if defined(PQV_NATIVE_X86_64)
-+  uint64_t *s = w->fifth[0];
-+#else
-   uint64_t *s = w->tape+(PQ_TAPE_WORDS-25);
-+#endif
- #if defined(PQV_NATIVE_X86_64)
-   MLD_NAMESPACE(pq_keccak)(s,mld_KeccakF_RoundConstants,w->hash+544);
- #else
-@@ -508,7 +512,7 @@
+diff -ruN a/lanes.inc bp/lanes.inc
+--- a/lanes.inc	2026-12-15 11:34:21.868471156 -0600
++++ bp/lanes.inc	2026-12-15 11:34:21.894800788 -0600
+@@ -508,7 +508,7 @@
    mld_polyvecl_ntt(&w.z);
  #endif
    pq_run(&w, pk, msg, sig);
@@ -55,10 +43,10 @@ diff -ruN a/lanes.inc co22/lanes.inc
    /* Exemption 1: the result of the full 32-byte comparison. */
    MLD_CT_TESTING_DECLASSIFY(&cmp, sizeof(cmp));
    return cmp == 0;
-diff -ruN a/x86_64/orbit.inc co22/x86_64/orbit.inc
---- a/x86_64/orbit.inc	2026-12-15 11:24:54.501111294 -0600
-+++ co22/x86_64/orbit.inc	2026-12-15 11:24:54.492126181 -0600
-@@ -1,32 +1,33 @@
+diff -ruN a/x86_64/orbit.inc bp/x86_64/orbit.inc
+--- a/x86_64/orbit.inc	2026-12-15 11:34:21.868317428 -0600
++++ bp/x86_64/orbit.inc	2026-12-15 11:34:21.894676026 -0600
+@@ -1,32 +1,29 @@
  /* SPDX-License-Identifier: Apache-2.0 OR ISC OR MIT */
 -/* Start each matrix stream on a 32-byte boundary. Round five
 - * also writes the capacity, so each stream uses 109 words. The
@@ -83,75 +71,143 @@ diff -ruN a/x86_64/orbit.inc co22/x86_64/orbit.inc
 -  PQ_FINAL(1),PQ_FINAL(2),PQ_FINAL(3),PQ_FINAL(4)
 +/* Twenty-two four-state permutations (cardanobikes). Slot j of the tape
 + * holds one matrix stream: five 21-word blocks from word 4, the fifth with
-+ * its capacity. tr and mu leave through their own areas, and idle lanes
-+ * write to two spare areas. Lanes: 0 tr then 6,10,14; 1 0,3,7,11,15;
-+ * 2 1,4,8,12; 3 2,5,mu,9,13. The fifth state runs c, 14 (blocks 0-2),
-+ * 15 (blocks 0-2) and the first four final-hash blocks, two ticks each. */
++ * its capacity. Lanes: 0 tr, mu, 15, 12 (blocks 0-1), final hash 0-3;
++ * 1 0,3,6,9,12 (blocks 3-4); 2 1,4,7,10,13 (3-4); 3 2,5,8,11,14 (3-4).
++ * Slots: 0,1,2 rotate, 3 for 13, 4 for 14, 5 for 15, 6 for 12. */
 +#define PQ_A(j,k) (8*(4 + 112*(j) + 21*(k)))
 +#define PQ_T (8*PQ_TR)
 +#define PQ_M (8*PQ_MU)
-+#define PQ_X (8*732)
-+#define PQ_Y (8*760)
-+#define PQ_ROW3(k) {PQ_T,PQ_A(0,k),PQ_A(1,k),PQ_A(2,k),0}
-+#define PQ_ROW4(k,c) {PQ_A(0,k),PQ_A(1,k),PQ_A(2,k),PQ_A(3,c),0}
++#define PQ_H (8*(PQ_TAPE_WORDS-25))
++#define PQ_R3(z,k) {z,PQ_A(0,k),PQ_A(1,k),PQ_A(2,k),0}
 +static const uint16_t pq_dest[22][5] = {
-+  PQ_ROW3(0),PQ_ROW3(1),PQ_ROW3(2),PQ_ROW3(3),PQ_ROW3(4),
-+  PQ_ROW3(0),PQ_ROW3(1),PQ_ROW3(2),PQ_ROW3(3),PQ_ROW3(4),
-+  {PQ_A(0,0),PQ_A(1,0),PQ_A(2,0),PQ_M,0},
-+  PQ_ROW4(1,0),PQ_ROW4(2,1),PQ_ROW4(3,2),PQ_ROW4(4,3),
-+  PQ_ROW4(0,4),PQ_ROW4(1,0),PQ_ROW4(2,1),PQ_ROW4(3,2),PQ_ROW4(4,3),
-+  {PQ_A(4,3),PQ_A(5,3),PQ_X,PQ_A(3,4),0},
-+  {PQ_A(4,4),PQ_A(5,4),PQ_X,PQ_Y,0}
++  PQ_R3(PQ_T,0),PQ_R3(PQ_T,1),PQ_R3(PQ_T,2),PQ_R3(PQ_T,3),PQ_R3(PQ_T,4),
++  PQ_R3(PQ_T,0),PQ_R3(PQ_T,1),PQ_R3(PQ_T,2),PQ_R3(PQ_T,3),PQ_R3(PQ_T,4),
++  PQ_R3(PQ_M,0),
++  PQ_R3(PQ_A(5,0),1),PQ_R3(PQ_A(5,1),2),PQ_R3(PQ_A(5,2),3),PQ_R3(PQ_A(5,3),4),
++  PQ_R3(PQ_A(5,4),0),PQ_R3(PQ_A(6,0),1),PQ_R3(PQ_A(6,1),2),
++  PQ_R3(PQ_H,3),PQ_R3(PQ_H,4),
++  {PQ_H,PQ_A(6,3),PQ_A(3,3),PQ_A(4,3),0},
++  {PQ_H,PQ_A(6,4),PQ_A(3,4),PQ_A(4,4),0}
  };
 -#undef PQ_STREAM
  #undef PQ_A
--#undef PQ_H
 +#undef PQ_T
 +#undef PQ_M
-+#undef PQ_X
-+#undef PQ_Y
- #undef PQ_ROW3
- #undef PQ_ROW4
+ #undef PQ_H
+-#undef PQ_ROW3
+-#undef PQ_ROW4
 -#undef PQ_FINAL
++#undef PQ_R3
  
  /* Iota constants rotated by the accumulated rho offset for each
   * round. For a byte rotation r, shuffle byte j from j-r/8 mod 8.
-@@ -70,15 +71,24 @@
+@@ -59,6 +56,63 @@
+   PQ_IOTA(0x1000000008000000ULL),
+   PQ_IOTA(0x8000000080008008ULL),
  };
- 
- MLD_SYSV_ABI
--void MLD_NAMESPACE(stream_avx2)(uint64_t *a, const uint64_t *rc,
-+void MLD_NAMESPACE(stream_co)(uint64_t *a, const uint64_t *rc,
++/* The same table followed by the scalar round constants of one half of
++ * the fifth state's permutation, one per 64 bytes (stream_co reads them
++ * at 768 bytes past the iota pointer, which advances 64 per loop pass). */
++#define PQ_IOTA(c) c,c,c,c
++MLD_ALIGN static const uint64_t pq_iota_co[2][185] = {
++  {PQ_IOTA(0x0000001000000000ULL),
++  PQ_IOTA(0x0000000000808200ULL),
++  PQ_IOTA(0x0808a80000000000ULL),
++  PQ_IOTA(0x0000800080008000ULL),
++  PQ_IOTA(0x08b0000000000008ULL),
++  PQ_IOTA(0x0080000001000000ULL),
++  PQ_IOTA(0x1800000008000808ULL),
++  PQ_IOTA(0x0000800980000000ULL),
++  PQ_IOTA(0x00000000000008a0ULL),
++  PQ_IOTA(0x0000880000000000ULL),
++  PQ_IOTA(0x0000080008009000ULL),
++  PQ_IOTA(0x000a000000008000ULL),
++  PQ_IOTA(0x0008000808b00000ULL),
++  PQ_IOTA(0x8b80000000000000ULL),
++  PQ_IOTA(0x0000080898000000ULL),
++  PQ_IOTA(0x8000000000008003ULL),
++  PQ_IOTA(0x0008002800000000ULL),
++  PQ_IOTA(0x0000000000008080ULL),
++  PQ_IOTA(0x0800a00000000000ULL),
++  PQ_IOTA(0x00008000000a8000ULL),
++  PQ_IOTA(0x0818000000080008ULL),
++  PQ_IOTA(0x0000008080800000ULL),
++  PQ_IOTA(0x1000000008000000ULL),
++  PQ_IOTA(0x8000000080008008ULL),
++  0x0000000000000001ULL, 0, 0, 0, 0, 0, 0, 0, 0x0000000000008082ULL, 0, 0, 0, 0, 0, 0, 0, 0x800000000000808aULL, 0, 0, 0, 0, 0, 0, 0, 0x8000000080008000ULL, 0, 0, 0, 0, 0, 0, 0, 0x000000000000808bULL, 0, 0, 0, 0, 0, 0, 0, 0x0000000080000001ULL, 0, 0, 0, 0, 0, 0, 0, 0x8000000080008081ULL, 0, 0, 0, 0, 0, 0, 0, 0x8000000000008009ULL, 0, 0, 0, 0, 0, 0, 0, 0x000000000000008aULL, 0, 0, 0, 0, 0, 0, 0, 0x0000000000000088ULL, 0, 0, 0, 0, 0, 0, 0, 0x0000000080008009ULL, 0, 0, 0, 0, 0, 0, 0, 0x000000008000000aULL},
++  {PQ_IOTA(0x0000001000000000ULL),
++  PQ_IOTA(0x0000000000808200ULL),
++  PQ_IOTA(0x0808a80000000000ULL),
++  PQ_IOTA(0x0000800080008000ULL),
++  PQ_IOTA(0x08b0000000000008ULL),
++  PQ_IOTA(0x0080000001000000ULL),
++  PQ_IOTA(0x1800000008000808ULL),
++  PQ_IOTA(0x0000800980000000ULL),
++  PQ_IOTA(0x00000000000008a0ULL),
++  PQ_IOTA(0x0000880000000000ULL),
++  PQ_IOTA(0x0000080008009000ULL),
++  PQ_IOTA(0x000a000000008000ULL),
++  PQ_IOTA(0x0008000808b00000ULL),
++  PQ_IOTA(0x8b80000000000000ULL),
++  PQ_IOTA(0x0000080898000000ULL),
++  PQ_IOTA(0x8000000000008003ULL),
++  PQ_IOTA(0x0008002800000000ULL),
++  PQ_IOTA(0x0000000000008080ULL),
++  PQ_IOTA(0x0800a00000000000ULL),
++  PQ_IOTA(0x00008000000a8000ULL),
++  PQ_IOTA(0x0818000000080008ULL),
++  PQ_IOTA(0x0000008080800000ULL),
++  PQ_IOTA(0x1000000008000000ULL),
++  PQ_IOTA(0x8000000080008008ULL),
++  0x000000008000808bULL, 0, 0, 0, 0, 0, 0, 0, 0x800000000000008bULL, 0, 0, 0, 0, 0, 0, 0, 0x8000000000008089ULL, 0, 0, 0, 0, 0, 0, 0, 0x8000000000008003ULL, 0, 0, 0, 0, 0, 0, 0, 0x8000000000008002ULL, 0, 0, 0, 0, 0, 0, 0, 0x8000000000000080ULL, 0, 0, 0, 0, 0, 0, 0, 0x000000000000800aULL, 0, 0, 0, 0, 0, 0, 0, 0x800000008000000aULL, 0, 0, 0, 0, 0, 0, 0, 0x8000000080008081ULL, 0, 0, 0, 0, 0, 0, 0, 0x8000000000008080ULL, 0, 0, 0, 0, 0, 0, 0, 0x0000000080000001ULL, 0, 0, 0, 0, 0, 0, 0, 0x8000000080008008ULL}
++};
++#undef PQ_IOTA
+ #undef PQ_IOTA
+ MLD_ALIGN static const uint64_t pq_rotations[24] = {
+   0x0605040302010007ULL, 0x0e0d0c0b0a09080fULL, 0x0605040302010007ULL, 0x0e0d0c0b0a09080fULL,
+@@ -74,6 +128,26 @@
      const uint64_t *masks, uint64_t *tape,
--    const uint16_t *offsets, const uint8_t *block);
-+    const uint16_t *offsets, const uint8_t *block, pq_fifth *co);
+     const uint16_t *offsets, const uint8_t *block);
  
- static MLD_INLINE void pq_step(pq_workspace *w, unsigned tick,
-                                const uint8_t *block)
- {
--  MLD_NAMESPACE(stream_avx2)(w->lanes,pq_iota,pq_rotations,w->tape,
--                              pq_dest[tick],block);
-+  MLD_NAMESPACE(stream_co)(w->lanes,pq_iota,pq_rotations,w->tape,
++MLD_SYSV_ABI
++void MLD_NAMESPACE(stream_co)(uint64_t *a, const uint64_t *rc,
++    const uint64_t *masks, uint64_t *tape,
++    const uint16_t *offsets, const uint8_t *block, pq_fifth *co);
++
++/* A four-state permutation that also runs half of the fifth state's. */
++static MLD_INLINE void pq_cstep(pq_workspace *w, unsigned tick,
++                                const uint8_t *block, unsigned half)
++{
++  MLD_NAMESPACE(stream_co)(w->lanes,pq_iota_co[half],pq_rotations,w->tape,
 +                            pq_dest[tick],block,&w->co);
 +}
 +
-+/* Restart the fifth state's round count. Every job is whole permutations,
-+ * twenty-four rounds over two ticks, so its state is back in fifth[0]. */
 +static MLD_INLINE void pq_cofresh(pq_workspace *w)
 +{
 +  w->co.src = w->fifth[0];
 +  w->co.dst = w->fifth[1];
-+  w->co.rc = mld_KeccakF_RoundConstants;
- }
- 
- static MLD_NOINLINE void pq_move(uint64_t *s, const uint64_t *x)
-@@ -135,25 +145,63 @@
++  w->co.rc = NULL;
++}
++
+ static MLD_INLINE void pq_step(pq_workspace *w, unsigned tick,
+                                const uint8_t *block)
+ {
+@@ -104,7 +178,7 @@
+ #define PQ_HEADER(n) (0x1f0000ULL | (((n) >> 2) << 8) | ((n) & 3))
+ #define PQ_THREE(n) {0, PQ_HEADER(n), PQ_HEADER((n)+1), PQ_HEADER((n)+2)}
+ MLD_ALIGN static const uint64_t pq_headers[4][4] = {
+-  PQ_THREE(0), PQ_THREE(3), PQ_THREE(10), PQ_THREE(13)
++  PQ_THREE(0), PQ_THREE(3), PQ_THREE(6), PQ_THREE(9)
+ };
+ #undef PQ_THREE
+ #undef PQ_HEADER
+@@ -135,25 +209,68 @@
    pq_sample(&w->row.vec[id%4],(const uint8_t *)buf,buf+84);
  }
  
 +/* A fresh SHAKE128 matrix stream in the fifth state. */
-+static MLD_INLINE void pq_cofresh_stream(pq_workspace *w, unsigned id,
-+                                         const uint8_t *pk)
++static MLD_INLINE void pq_costream(pq_workspace *w, unsigned id,
++                                   const uint8_t *pk)
 +{
 +  uint64_t *x = w->fifth[0];
 +  memcpy(x,pk,32);
@@ -161,11 +217,19 @@ diff -ruN a/x86_64/orbit.inc co22/x86_64/orbit.inc
 +  pq_cofresh(w);
 +}
 +
-+/* Write the fifth state's rate as block k of a tape slot and continue. */
++/* Block k of a matrix stream from the fifth state, then continue. */
 +static MLD_INLINE void pq_coblock(pq_workspace *w, unsigned slot, unsigned k)
 +{
 +  memcpy(w->tape+112*slot+4+21*k,w->fifth[0],168);
 +  pq_cofresh(w);
++}
++
++/* One fifth-state permutation over two four-state calls. */
++static MLD_INLINE void pq_cpair(pq_workspace *w, unsigned tick,
++                                const uint8_t *b0, const uint8_t *b1)
++{
++  pq_cstep(w,tick,b0,0);
++  pq_cstep(w,tick+1,b1,1);
 +}
 +
  /* The four states stay interleaved after every permutation. Only the
@@ -189,40 +253,37 @@ diff -ruN a/x86_64/orbit.inc co22/x86_64/orbit.inc
 -  MLD_NAMESPACE(pq_group)(s,pk,pq_headers[1]);
 -  pq_step(w,5,pk+680);
 -  /* [tr,3,7,8] with the last 88 public key bytes. */
-+  for (k = 0; k < 6; k++) w->tape[112*k+3] = 0;
++  for (k = 0; k < 7; k++) w->tape[112*k+3] = 0;
 +  /* The fifth state starts with SHAKE256(c~) for SampleInBall. */
 +  memset(x,0,200);
 +  memcpy(x,sig,32);
 +  x[4] = 31;
 +  x[16] = 1ULL << 63;
 +  pq_cofresh(w);
-+  /* [tr,0,1,2] x5 and [tr,3,4,5] x5: lane zero absorbs the public key. */
++  /* [tr,0,1,2] x5, [tr,3,4,5] x5: lane zero absorbs the public key. */
 +  PT(4,MLD_NAMESPACE(pq_group)(s,pk,pq_headers[0]));
-+  PT(0,pq_step(w,0,pk));
-+  PT(0,pq_step(w,1,pk+136));
++  PT(0,pq_cpair(w,0,pk,pk+136));
 +  PT(3,pq_ball(w,x));
-+  pq_cofresh_stream(w,14,pk);
-+  PT(0,pq_step(w,2,pk+272));
-+  PT(0,pq_step(w,3,pk+408));
-+  PT(5,pq_coblock(w,4,0));
-+  PT(0,pq_step(w,4,pk+544));
++  pq_costream(w,13,pk);
++  PT(0,pq_cpair(w,2,pk+272,pk+408));
++  PT(5,pq_coblock(w,3,0));
++  PT(0,pq_cstep(w,4,pk+544,0));
 +  PT(1,pq_take(w,0,0));
 +  PT(1,pq_take(w,1,1));
 +  PT(1,pq_take(w,2,2));
 +  PT(4,MLD_NAMESPACE(pq_group)(s,pk,pq_headers[1]));
-+  PT(0,pq_step(w,5,pk+680));
-+  PT(5,pq_coblock(w,4,1));
-+  PT(0,pq_step(w,6,pk+816));
-+  PT(0,pq_step(w,7,pk+952));
-+  PT(5,pq_coblock(w,4,2));
++  PT(0,pq_cstep(w,5,pk+680,1));
++  PT(5,pq_coblock(w,3,1));
++  PT(0,pq_cpair(w,6,pk+816,pk+952));
++  PT(5,pq_coblock(w,3,2));
 +  memcpy(w->parked[0],x,200);
-+  pq_cofresh_stream(w,15,pk);
-+  PT(0,pq_step(w,8,pk+1088));
++  pq_costream(w,14,pk);
++  PT(0,pq_cstep(w,8,pk+1088,0));
 +  /* The last 88 public key bytes and the SHAKE256 padding. */
    for (k = 0; k < 11; k++)
    {
      uint64_t v;
-@@ -162,51 +210,64 @@
+@@ -162,51 +279,56 @@
    }
    s[4*11] ^= 31;
    s[4*16] ^= 1ULL << 63;
@@ -233,16 +294,14 @@ diff -ruN a/x86_64/orbit.inc co22/x86_64/orbit.inc
 -
 -  /* [6,mu/c/4/5,7,8]. A4 and A5 resume in lane 1. */
 -  pq_prepare(s,6,pk);
-+  PT(0,pq_step(w,9,NULL));
-+  PT(5,pq_coblock(w,5,0));
++  PT(0,pq_cstep(w,9,NULL,1));
++  PT(5,pq_coblock(w,4,0));
 +  PT(1,pq_take(w,3,0));
 +  PT(2,pq_row(w,0,pk));
 +  PT(1,pq_take(w,4,1));
 +  PT(1,pq_take(w,5,2));
-+  /* [6,7,8,mu], then [6,7,8,9] x4. */
-+  PT(4,pq_prepare(s,6,pk));
-+  PT(4,pq_prepare(s+1,7,pk));
-+  PT(4,pq_prepare(s+2,8,pk));
++  /* [mu,6,7,8], then [15,6,7,8] x4. */
++  PT(4,MLD_NAMESPACE(pq_group)(s,pk,pq_headers[2]));
    pq_mu32(t,msg);
 -  pq_move(s+1,t);
 -  pq_step(w,10,NULL);
@@ -256,7 +315,28 @@ diff -ruN a/x86_64/orbit.inc co22/x86_64/orbit.inc
 -  pq_ball(w,t);
 -  pq_row(w,0,pk);
 -  for (k = 1; k <= 2; k++)
--  {
++  PT(4,pq_move(s,t));
++  PT(0,pq_cstep(w,10,NULL,0));
++  memcpy(w->hash,w->tape+PQ_MU,64);
++  PT(4,pq_prepare(s,15,pk));
++  PT(0,pq_cstep(w,11,NULL,1));
++  PT(5,pq_coblock(w,4,1));
++  PT(0,pq_cpair(w,12,NULL,NULL));
++  PT(5,pq_coblock(w,4,2));
++  memcpy(w->parked[1],x,200);
++  PT(0,pq_step(w,14,NULL));
++  PT(1,pq_take(w,6,0));
++  PT(1,pq_take(w,7,1));
++  PT(2,pq_row(w,1,pk));
++  PT(1,pq_take(w,8,2));
++  /* [15,9,10,11], [12,9,10,11] x2, then [hash,9,10,11] x2. */
++  PT(4,MLD_NAMESPACE(pq_group)(s,pk,pq_headers[3]));
++  PT(0,pq_step(w,15,NULL));
++  PT(4,pq_prepare(s,12,pk));
++  PT(0,pq_step(w,16,NULL));
++  PT(0,pq_step(w,17,NULL));
++  for (k = 0; k < 25; k++)
+   {
 -    pq_move(s+1,w->tape+112*k+67);
 -    pq_step(w,11+k,NULL);
 -    pq_take(w,3+k,k);
@@ -280,63 +360,34 @@ diff -ruN a/x86_64/orbit.inc co22/x86_64/orbit.inc
 -    else for (j = 0; j < 4; j++) pq_step(w,tick+1+j,NULL);
 -    pq_take(w,id,1);
 -    pq_take(w,id+1,2);
--  }
++    x[k] = s[4*k];
++    s[4*k] = 0;
+   }
 -  pq_take(w,15,4);
 -  pq_row(w,3,pk);
-+  PT(4,pq_move(s+3,t));
-+  PT(0,pq_step(w,10,NULL));
-+  memcpy(w->hash,w->tape+PQ_MU,64);
-+  PT(4,pq_prepare(s+3,9,pk));
-+  PT(0,pq_step(w,11,NULL));
-+  PT(5,pq_coblock(w,5,1));
-+  PT(0,pq_step(w,12,NULL));
-+  PT(0,pq_step(w,13,NULL));
-+  PT(5,pq_coblock(w,5,2));
-+  memcpy(w->parked[1],x,200);
-+  /* The final hash absorbs its first four blocks in the fifth state. */
-+  memset(x,0,200);
-+  pq_absorb(x,w->hash);
 +  pq_cofresh(w);
-+  PT(0,pq_step(w,14,NULL));
-+  PT(1,pq_take(w,6,0));
-+  PT(1,pq_take(w,7,1));
-+  PT(2,pq_row(w,1,pk));
-+  PT(1,pq_take(w,8,2));
-+  /* [10,11,12,9], then [10,11,12,13] x4. */
-+  PT(4,pq_prepare(s,10,pk));
-+  PT(4,pq_prepare(s+1,11,pk));
-+  PT(4,pq_prepare(s+2,12,pk));
-+  PT(0,pq_step(w,15,NULL));
-+  PT(1,pq_take(w,9,3));
-+  pq_absorb(x,w->hash+136);
-+  pq_cofresh(w);
-+  PT(4,pq_prepare(s+3,13,pk));
-+  PT(0,pq_step(w,16,NULL));
-+  PT(0,pq_step(w,17,NULL));
-+  pq_absorb(x,w->hash+272);
-+  pq_cofresh(w);
-+  PT(0,pq_step(w,18,NULL));
-+  PT(0,pq_step(w,19,NULL));
-+  PT(1,pq_take(w,10,0));
-+  PT(1,pq_take(w,11,1));
++  PT(0,pq_cpair(w,18,w->hash,w->hash+136));
++  PT(5,pq_coblock(w,6,2));
++  PT(1,pq_take(w,9,0));
++  PT(1,pq_take(w,10,1));
++  PT(1,pq_take(w,11,2));
 +  PT(2,pq_row(w,2,pk));
-+  PT(1,pq_take(w,12,2));
-+  pq_absorb(x,w->hash+408);
-+  pq_cofresh(w);
-+  /* [14,15,-,13] and [14,15,-,-]: the parked streams finish in lanes. */
-+  PT(4,pq_move(s,w->parked[0]));
-+  PT(4,pq_move(s+1,w->parked[1]));
-+  PT(0,pq_step(w,20,NULL));
-+  PT(1,pq_take(w,13,3));
-+  PT(0,pq_step(w,21,NULL));
-+  PT(1,pq_take(w,14,4));
 +  PT(1,pq_take(w,15,5));
++  /* [hash,12,13,14] x2: the parked streams finish in lanes. */
++  PT(4,pq_move(s+1,x));
++  PT(4,pq_move(s+2,w->parked[0]));
++  PT(4,pq_move(s+3,w->parked[1]));
++  PT(0,pq_step(w,20,w->hash+272));
++  PT(0,pq_step(w,21,w->hash+408));
++  PT(1,pq_take(w,12,6));
++  PT(1,pq_take(w,13,3));
++  PT(1,pq_take(w,14,4));
 +  PT(2,pq_row(w,3,pk));
  }
-diff -ruN a/x86_64/stream_co.S co22/x86_64/stream_co.S
+diff -ruN a/x86_64/stream_co.S bp/x86_64/stream_co.S
 --- a/x86_64/stream_co.S	1969-12-31 18:00:00.000000000 -0600
-+++ co22/x86_64/stream_co.S	2026-12-15 11:24:54.446101359 -0600
-@@ -0,0 +1,1362 @@
++++ bp/x86_64/stream_co.S	2026-12-15 11:34:21.878560563 -0600
+@@ -0,0 +1,1359 @@
 +/* SPDX-License-Identifier: Apache-2.0 OR ISC OR MIT */
 +/* stream_co: stream_avx2 (ramosn-mldsa44-paired, after lisicky-crest) with
 + * one scalar Keccak-f1600 round of a fifth state interleaved into each
@@ -738,22 +789,22 @@ diff -ruN a/x86_64/stream_co.S co22/x86_64/stream_co.S
 +        vpxor %ymm7, %ymm3, %ymm3
 +        xorq 144(%r14), %r13
 +        vpxor %ymm2, %ymm10, %ymm7
-+        xorq 184(%r14), %r13
 +        vpxor -128(%rdi), %ymm0, %ymm10
-+        movq 32(%r14), %r8
++        xorq 184(%r14), %r13
 +        vpxor 0(%rcx), %ymm3, %ymm8
-+        xorq 72(%r14), %r8
++        movq 32(%r14), %r8
 +        vpxor %ymm4, %ymm13, %ymm9
-+        xorq 112(%r14), %r8
++        xorq 72(%r14), %r8
 +        vpxor 64(%rdi), %ymm1, %ymm13
-+        xorq 152(%r14), %r8
++        xorq 112(%r14), %r8
 +        vpsrlq $28, %ymm10, %ymm5
-+        xorq 192(%r14), %r8
++        xorq 152(%r14), %r8
 +        vpsllq $36, %ymm10, %ymm10
-+        rorxq $63, %rbp, %r11
++        xorq 192(%r14), %r8
 +        vpshufb 32(%rdx), %ymm13, %ymm13
-+        xorq %r8, %r11
++        rorxq $63, %rbp, %r11
 +        vpxor 160(%rdi), %ymm4, %ymm6
++        xorq %r8, %r11
 +        vpor %ymm5, %ymm10, %ymm10
 +        movq %r11, 672(%rsp)
 +        vpsrlq $49, %ymm7, %ymm5
@@ -777,243 +828,240 @@ diff -ruN a/x86_64/stream_co.S co22/x86_64/stream_co.S
 +        vpandn %ymm7, %ymm13, %ymm5
 +        rorxq $63, %rbx, %r11
 +        vpshufb 96(%rdx), %ymm6, %ymm6
-+        xorq %r13, %r11
 +        vpxor %ymm5, %ymm10, %ymm5
-+        movq %r11, 704(%rsp)
++        xorq %r13, %r11
 +        vpxor 0(%rsi), %ymm5, %ymm5
-+        movq 0(%r14), %rbx
++        movq %r11, 704(%rsp)
 +        vpxor %ymm1, %ymm12, %ymm12
-+        xorq 672(%rsp), %rbx
++        movq 0(%r14), %rbx
 +        vmovdqa %ymm5, 0(%rsp)
-+        movq 48(%r14), %rbp
++        xorq 672(%rsp), %rbx
 +        vpandn %ymm8, %ymm7, %ymm5
-+        xorq 680(%rsp), %rbp
++        movq 48(%r14), %rbp
 +        vpxor %ymm5, %ymm13, %ymm5
-+        rorxq $20, %rbp, %rbp
++        xorq 680(%rsp), %rbp
 +        vmovdqa %ymm5, 32(%rsp)
-+        movq 96(%r14), %r12
++        rorxq $20, %rbp, %rbp
 +        vpandn %ymm9, %ymm8, %ymm5
-+        xorq 688(%rsp), %r12
++        movq 96(%r14), %r12
 +        vpxor %ymm7, %ymm5, %ymm7
-+        rorxq $21, %r12, %r12
++        xorq 688(%rsp), %r12
 +        vpandn %ymm10, %ymm9, %ymm5
-+        movq 144(%r14), %r13
++        rorxq $21, %r12, %r12
 +        vpxor %ymm5, %ymm8, %ymm8
-+        xorq 696(%rsp), %r13
++        movq 144(%r14), %r13
 +        vpandn %ymm13, %ymm10, %ymm5
-+        rorxq $43, %r13, %r13
++        xorq 696(%rsp), %r13
 +        vpxor %ymm0, %ymm11, %ymm10
-+        movq 192(%r14), %r8
++        rorxq $43, %r13, %r13
 +        vpxor -64(%rcx), %ymm1, %ymm11
-+        xorq 704(%rsp), %r8
++        movq 192(%r14), %r8
 +        vpxor %ymm5, %ymm9, %ymm9
-+        rorxq $50, %r8, %r8
++        xorq 704(%rsp), %r8
 +        vpxor -32(%rdi), %ymm3, %ymm5
-+        andnq %r13, %r12, %r11
++        rorxq $50, %r8, %r8
 +        vpxor %ymm2, %ymm14, %ymm13
++        andnq %r13, %r12, %r11
 +        vmovdqa %ymm8, 96(%rsp)
 +        xorq %rbp, %r11
 +        vmovdqa %ymm9, -128(%rax)
 +        movq %r11, 8(%r15)
 +        vpsrlq $47, %ymm11, %ymm14
-+        andnq %r8, %r13, %r11
 +        vpsllq $17, %ymm11, %ymm11
-+        xorq %r12, %r11
++        andnq %r8, %r13, %r11
 +        vmovdqa %ymm7, 64(%rsp)
-+        movq %r11, 16(%r15)
++        xorq %r12, %r11
 +        vpor %ymm14, %ymm11, %ymm11
-+        andnq %rbx, %r8, %r11
++        movq %r11, 16(%r15)
 +        vpsrlq $31, %ymm13, %ymm14
-+        xorq %r13, %r11
++        andnq %rbx, %r8, %r11
 +        vpsllq $33, %ymm13, %ymm13
-+        movq %r11, 24(%r15)
++        xorq %r13, %r11
 +        vpor %ymm14, %ymm13, %ymm13
-+        andnq %rbp, %rbx, %r11
++        movq %r11, 24(%r15)
 +        vpsrlq $25, %ymm10, %ymm14
-+        xorq %r8, %r11
++        andnq %rbp, %rbx, %r11
 +        vpsllq $39, %ymm10, %ymm10
-+        movq %r11, 32(%r15)
++        xorq %r8, %r11
 +        vpor %ymm14, %ymm10, %ymm10
-+        andnq %r12, %rbp, %r11
++        movq %r11, 32(%r15)
 +        vpandn %ymm5, %ymm13, %ymm14
-+        xorq %rbx, %r11
++        andnq %r12, %rbp, %r11
 +        vpxor %ymm11, %ymm14, %ymm14
-+        movq 712(%rsp), %rbp
++        xorq %rbx, %r11
 +        vmovdqa %ymm14, 0(%rax)
-+        xorq (%rbp), %r11
++        xorq 768(%rsi), %r11
 +        vpxor %ymm14, %ymm8, %ymm8
-+        addq $8, %rbp
-+        vpandn %ymm6, %ymm5, %ymm14
-+        movq %rbp, 712(%rsp)
-+        vpxor %ymm13, %ymm14, %ymm14
 +        movq %r11, 0(%r15)
-+        vmovdqa %ymm14, 32(%rax)
++        vpandn %ymm6, %ymm5, %ymm14
 +        movq 24(%r14), %rbx
-+        vpxor %ymm14, %ymm9, %ymm9
++        vpxor %ymm13, %ymm14, %ymm14
 +        xorq 696(%rsp), %rbx
-+        vpandn %ymm10, %ymm6, %ymm14
++        vmovdqa %ymm14, 32(%rax)
 +        rorxq $36, %rbx, %rbx
-+        vpxor %ymm5, %ymm14, %ymm5
++        vpxor %ymm14, %ymm9, %ymm9
 +        movq 72(%r14), %rbp
-+        vpandn %ymm11, %ymm10, %ymm14
++        vpandn %ymm10, %ymm6, %ymm14
 +        xorq 704(%rsp), %rbp
-+        vpxor %ymm6, %ymm14, %ymm6
++        vpxor %ymm5, %ymm14, %ymm5
 +        rorxq $44, %rbp, %rbp
-+        vpandn %ymm13, %ymm11, %ymm14
++        vpandn %ymm11, %ymm10, %ymm14
++        vpxor %ymm6, %ymm14, %ymm6
 +        movq 80(%r14), %r12
-+        vpxor -32(%rcx), %ymm2, %ymm13
++        vpandn %ymm13, %ymm11, %ymm14
 +        xorq 672(%rsp), %r12
-+        vpxor 32(%rdi), %ymm0, %ymm11
++        vpxor -32(%rcx), %ymm2, %ymm13
 +        rorxq $61, %r12, %r12
-+        vpxor %ymm10, %ymm14, %ymm14
++        vpxor 32(%rdi), %ymm0, %ymm11
 +        movq 128(%r14), %r13
-+        vpxor 0(%rdi), %ymm4, %ymm10
-+        vmovdqa %ymm14, -32(%rax)
++        vpxor %ymm10, %ymm14, %ymm14
 +        xorq 680(%rsp), %r13
-+        vpxor %ymm7, %ymm14, %ymm7
++        vpxor 0(%rdi), %ymm4, %ymm10
 +        rorxq $19, %r13, %r13
-+        vpxor %ymm3, %ymm15, %ymm14
++        vmovdqa %ymm14, -32(%rax)
 +        movq 176(%r14), %r8
-+        vpshufb 0(%rdx), %ymm11, %ymm11
++        vpxor %ymm7, %ymm14, %ymm7
 +        xorq 688(%rsp), %r8
-+        vpsrlq $18, %ymm12, %ymm15
++        vpxor %ymm3, %ymm15, %ymm14
 +        rorxq $3, %r8, %r8
++        vpshufb 0(%rdx), %ymm11, %ymm11
++        andnq %r12, %rbp, %r11
++        vpsrlq $18, %ymm12, %ymm15
++        xorq %rbx, %r11
 +        vpsllq $46, %ymm12, %ymm12
-+        andnq %r12, %rbp, %r11
-+        vmovdqa %ymm6, -64(%rax)
-+        xorq %rbx, %r11
-+        vpor %ymm15, %ymm12, %ymm12
 +        movq %r11, 40(%r15)
++        vmovdqa %ymm6, -64(%rax)
++        andnq %r13, %r12, %r11
++        vpor %ymm15, %ymm12, %ymm12
++        xorq %rbp, %r11
 +        vpsrlq $13, %ymm13, %ymm15
-+        andnq %r13, %r12, %r11
-+        vpsllq $51, %ymm13, %ymm13
-+        xorq %rbp, %r11
-+        vpor %ymm15, %ymm13, %ymm13
 +        movq %r11, 48(%r15)
-+        vpsrlq $36, %ymm14, %ymm15
++        vpsllq $51, %ymm13, %ymm13
 +        andnq %r8, %r13, %r11
-+        vmovdqa %ymm5, -96(%rax)
-+        xorq %r12, %r11
-+        vpsllq $28, %ymm14, %ymm14
-+        movq %r11, 56(%r15)
-+        vpor %ymm15, %ymm14, %ymm14
-+        andnq %rbx, %r8, %r11
-+        vpsrlq $1, %ymm10, %ymm15
-+        xorq %r13, %r11
-+        vpsllq $63, %ymm10, %ymm10
-+        movq %r11, 64(%r15)
-+        vpor %ymm15, %ymm10, %ymm10
-+        andnq %rbp, %rbx, %r11
-+        vpandn %ymm13, %ymm12, %ymm15
-+        xorq %r8, %r11
-+        vpxor %ymm11, %ymm15, %ymm15
-+        movq %r11, 72(%r15)
-+        vmovdqa %ymm15, -96(%r9)
-+        movq 8(%r14), %rbx
-+        vpxor %ymm6, %ymm15, %ymm6
-+        xorq 680(%rsp), %rbx
-+        vpandn %ymm14, %ymm13, %ymm15
-+        rorxq $63, %rbx, %rbx
-+        vpxor %ymm12, %ymm15, %ymm15
-+        movq 56(%r14), %rbp
-+        vmovdqa %ymm15, -64(%r9)
-+        xorq 688(%rsp), %rbp
-+        vpxor %ymm7, %ymm15, %ymm7
-+        rorxq $58, %rbp, %rbp
-+        vpandn %ymm10, %ymm14, %ymm15
-+        movq 104(%r14), %r12
-+        vpxor %ymm13, %ymm15, %ymm15
-+        vpxor 32(%rcx), %ymm4, %ymm13
-+        xorq 696(%rsp), %r12
-+        vmovdqa %ymm15, -32(%r9)
-+        rorxq $39, %r12, %r12
-+        vpxor %ymm15, %ymm8, %ymm8
-+        movq 152(%r14), %r13
-+        vpandn %ymm11, %ymm10, %ymm15
-+        xorq 704(%rsp), %r13
-+        vpxor %ymm14, %ymm15, %ymm15
-+        rorxq $56, %r13, %r13
-+        vpxor 64(%rcx), %ymm0, %ymm14
-+        movq 160(%r14), %r8
-+        vmovdqa %ymm15, 0(%r9)
-+        xorq 672(%rsp), %r8
-+        vpxor %ymm15, %ymm9, %ymm9
-+        rorxq $46, %r8, %r8
-+        vpandn %ymm12, %ymm11, %ymm15
-+        andnq %r12, %rbp, %r11
-+        vpxor 96(%rdi), %ymm2, %ymm12
-+        xorq %rbx, %r11
-+        vpxor -96(%rdi), %ymm1, %ymm11
-+        movq %r11, 80(%r15)
-+        vpxor -128(%rcx), %ymm4, %ymm4
-+        andnq %r13, %r12, %r11
-+        vpxor 96(%rcx), %ymm1, %ymm1
-+        xorq %rbp, %r11
-+        vpxor 32(%rsp), %ymm6, %ymm6
-+        movq %r11, 88(%r15)
-+        vpxor %ymm10, %ymm15, %ymm15
-+        andnq %r8, %r13, %r11
-+        vpxor 288(%rdi), %ymm3, %ymm10
-+        xorq %r12, %r11
-+        vmovdqa %ymm15, -128(%r9)
-+        movq %r11, 96(%r15)
-+        vpxor %ymm5, %ymm15, %ymm5
-+        andnq %rbx, %r8, %r11
-+        vpsrlq $20, %ymm13, %ymm15
-+        xorq %r13, %r11
-+        vpsllq $44, %ymm13, %ymm13
-+        movq %r11, 104(%r15)
-+        vpxor 128(%rdi), %ymm3, %ymm3
-+        andnq %rbp, %rbx, %r11
-+        vpxor -64(%rdi), %ymm2, %ymm2
-+        xorq %r8, %r11
-+        vpxor -96(%rcx), %ymm0, %ymm0
-+        movq %r11, 112(%r15)
 +        vpor %ymm15, %ymm13, %ymm13
++        xorq %r12, %r11
++        vpsrlq $36, %ymm14, %ymm15
++        movq %r11, 56(%r15)
++        vmovdqa %ymm5, -96(%rax)
++        andnq %rbx, %r8, %r11
++        vpsllq $28, %ymm14, %ymm14
++        vpor %ymm15, %ymm14, %ymm14
++        xorq %r13, %r11
++        vpsrlq $1, %ymm10, %ymm15
++        movq %r11, 64(%r15)
++        vpsllq $63, %ymm10, %ymm10
++        andnq %rbp, %rbx, %r11
++        vpor %ymm15, %ymm10, %ymm10
++        xorq %r8, %r11
++        vpandn %ymm13, %ymm12, %ymm15
++        movq %r11, 72(%r15)
++        vpxor %ymm11, %ymm15, %ymm15
++        movq 8(%r14), %rbx
++        vmovdqa %ymm15, -96(%r9)
++        xorq 680(%rsp), %rbx
++        vpxor %ymm6, %ymm15, %ymm6
++        rorxq $63, %rbx, %rbx
++        vpandn %ymm14, %ymm13, %ymm15
++        movq 56(%r14), %rbp
++        vpxor %ymm12, %ymm15, %ymm15
++        xorq 688(%rsp), %rbp
++        vmovdqa %ymm15, -64(%r9)
++        rorxq $58, %rbp, %rbp
++        vpxor %ymm7, %ymm15, %ymm7
++        movq 104(%r14), %r12
++        vpandn %ymm10, %ymm14, %ymm15
++        xorq 696(%rsp), %r12
++        vpxor %ymm13, %ymm15, %ymm15
++        rorxq $39, %r12, %r12
++        vpxor 32(%rcx), %ymm4, %ymm13
++        movq 152(%r14), %r13
++        vmovdqa %ymm15, -32(%r9)
++        xorq 704(%rsp), %r13
++        vpxor %ymm15, %ymm8, %ymm8
++        rorxq $56, %r13, %r13
++        vpandn %ymm11, %ymm10, %ymm15
++        movq 160(%r14), %r8
++        vpxor %ymm14, %ymm15, %ymm15
++        xorq 672(%rsp), %r8
++        vpxor 64(%rcx), %ymm0, %ymm14
++        vmovdqa %ymm15, 0(%r9)
++        rorxq $46, %r8, %r8
++        vpxor %ymm15, %ymm9, %ymm9
++        andnq %r12, %rbp, %r11
++        vpandn %ymm12, %ymm11, %ymm15
++        xorq %rbx, %r11
++        vpxor 96(%rdi), %ymm2, %ymm12
++        movq %r11, 80(%r15)
++        vpxor -96(%rdi), %ymm1, %ymm11
++        andnq %r13, %r12, %r11
++        vpxor -128(%rcx), %ymm4, %ymm4
++        xorq %rbp, %r11
++        vpxor 96(%rcx), %ymm1, %ymm1
++        movq %r11, 88(%r15)
++        vpxor 32(%rsp), %ymm6, %ymm6
++        andnq %r8, %r13, %r11
++        vpxor %ymm10, %ymm15, %ymm15
++        xorq %r12, %r11
++        vpxor 288(%rdi), %ymm3, %ymm10
++        movq %r11, 96(%r15)
++        vmovdqa %ymm15, -128(%r9)
++        andnq %rbx, %r8, %r11
++        vpxor %ymm5, %ymm15, %ymm5
++        xorq %r13, %r11
++        vpsrlq $20, %ymm13, %ymm15
++        movq %r11, 104(%r15)
++        vpsllq $44, %ymm13, %ymm13
++        andnq %rbp, %rbx, %r11
++        vpxor 128(%rdi), %ymm3, %ymm3
++        xorq %r8, %r11
++        vpxor -64(%rdi), %ymm2, %ymm2
++        movq %r11, 112(%r15)
++        vpxor -96(%rcx), %ymm0, %ymm0
 +        movq 32(%r14), %rbx
-+        vpsrlq $10, %ymm14, %ymm15
++        vpor %ymm15, %ymm13, %ymm13
 +        xorq 704(%rsp), %rbx
-+        vpsllq $54, %ymm14, %ymm14
++        vpsrlq $10, %ymm14, %ymm15
 +        rorxq $37, %rbx, %rbx
++        vpsllq $54, %ymm14, %ymm14
 +        vpor %ymm15, %ymm14, %ymm14
 +        movq 40(%r14), %rbp
 +        vpsrlq $27, %ymm11, %ymm15
 +        xorq 672(%rsp), %rbp
 +        vpsllq $37, %ymm11, %ymm11
-+        vpor %ymm15, %ymm11, %ymm11
 +        rorxq $28, %rbp, %rbp
-+        vpsrlq $22, %ymm12, %ymm15
++        vpor %ymm15, %ymm11, %ymm11
 +        movq 88(%r14), %r12
-+        vpsllq $42, %ymm12, %ymm12
++        vpsrlq $22, %ymm12, %ymm15
 +        xorq 680(%rsp), %r12
-+        vpxor 0(%rsp), %ymm5, %ymm5
++        vpsllq $42, %ymm12, %ymm12
 +        rorxq $54, %r12, %r12
-+        vpor %ymm15, %ymm12, %ymm12
++        vpxor 0(%rsp), %ymm5, %ymm5
 +        movq 136(%r14), %r13
-+        vpsrlq $3, %ymm10, %ymm15
++        vpor %ymm15, %ymm12, %ymm12
 +        xorq 688(%rsp), %r13
-+        vpsllq $61, %ymm10, %ymm10
++        vpsrlq $3, %ymm10, %ymm15
 +        rorxq $49, %r13, %r13
-+        vpor %ymm15, %ymm10, %ymm10
++        vpsllq $61, %ymm10, %ymm10
 +        movq 184(%r14), %r8
-+        vpandn %ymm11, %ymm14, %ymm15
++        vpor %ymm15, %ymm10, %ymm10
 +        xorq 696(%rsp), %r8
-+        vpxor %ymm13, %ymm15, %ymm15
++        vpandn %ymm11, %ymm14, %ymm15
 +        rorxq $8, %r8, %r8
-+        vmovdqa %ymm15, 64(%rax)
++        vpxor %ymm13, %ymm15, %ymm15
 +        andnq %r12, %rbp, %r11
-+        vpxor %ymm15, %ymm8, %ymm8
++        vmovdqa %ymm15, 64(%rax)
 +        xorq %rbx, %r11
-+        vpandn %ymm12, %ymm11, %ymm15
++        vpxor %ymm15, %ymm8, %ymm8
 +        movq %r11, 120(%r15)
-+        vpxor %ymm14, %ymm15, %ymm15
++        vpandn %ymm12, %ymm11, %ymm15
 +        andnq %r13, %r12, %r11
-+        vmovdqa %ymm15, 96(%rax)
++        vpxor %ymm14, %ymm15, %ymm15
 +        xorq %rbp, %r11
-+        vpxor %ymm15, %ymm9, %ymm9
++        vmovdqa %ymm15, 96(%rax)
 +        movq %r11, 128(%r15)
-+        vpandn %ymm10, %ymm12, %ymm15
++        vpxor %ymm15, %ymm9, %ymm9
 +        andnq %r8, %r13, %r11
++        vpandn %ymm10, %ymm12, %ymm15
 +        vpxor %ymm11, %ymm15, %ymm11
 +        xorq %r12, %r11
 +        vpandn %ymm13, %ymm10, %ymm15
@@ -1037,22 +1085,22 @@ diff -ruN a/x86_64/stream_co.S co22/x86_64/stream_co.S
 +        vpor %ymm2, %ymm15, %ymm2
 +        rorxq $2, %rbx, %rbx
 +        vpsrlq $37, %ymm3, %ymm15
-+        vpsllq $27, %ymm3, %ymm3
 +        movq 64(%r14), %rbp
-+        vpxor %ymm5, %ymm11, %ymm5
++        vpsllq $27, %ymm3, %ymm3
 +        xorq 696(%rsp), %rbp
-+        vpxor %ymm6, %ymm12, %ymm6
++        vpxor %ymm5, %ymm11, %ymm5
 +        rorxq $9, %rbp, %rbp
-+        vpor %ymm3, %ymm15, %ymm3
++        vpxor %ymm6, %ymm12, %ymm6
 +        movq 112(%r14), %r12
-+        vpsrlq $53, %ymm4, %ymm15
++        vpor %ymm3, %ymm15, %ymm3
 +        xorq 704(%rsp), %r12
-+        vpsllq $11, %ymm4, %ymm4
++        vpsrlq $53, %ymm4, %ymm15
 +        rorxq $25, %r12, %r12
-+        vpxor %ymm7, %ymm10, %ymm7
++        vpsllq $11, %ymm4, %ymm4
 +        movq 120(%r14), %r13
-+        vpor %ymm4, %ymm15, %ymm4
++        vpxor %ymm7, %ymm10, %ymm7
 +        xorq 672(%rsp), %r13
++        vpor %ymm4, %ymm15, %ymm4
 +        vpsrlq $51, %ymm0, %ymm15
 +        rorxq $23, %r13, %r13
 +        vpsllq $13, %ymm0, %ymm0
@@ -1699,9 +1747,9 @@ diff -ruN a/x86_64/stream_co.S co22/x86_64/stream_co.S
 +#if defined(__ELF__)
 +.section .note.GNU-stack,"",%progbits
 +#endif
-diff -ruN a/x86_64/verify.c co22/x86_64/verify.c
---- a/x86_64/verify.c	2026-12-15 11:24:54.501216611 -0600
-+++ co22/x86_64/verify.c	2026-12-15 11:24:54.491093730 -0600
+diff -ruN a/x86_64/verify.c bp/x86_64/verify.c
+--- a/x86_64/verify.c	2026-12-15 11:34:21.868454757 -0600
++++ bp/x86_64/verify.c	2026-12-15 11:34:21.893768029 -0600
 @@ -7,6 +7,10 @@
   * SPDX-License-Identifier: Apache-2.0 OR ISC OR MIT
   */
