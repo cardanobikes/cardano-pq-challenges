@@ -8,7 +8,7 @@ mk() { # name file
   gcc-13 -std=c99 -O2 -march=x86-64 -mavx2 -mbmi -mbmi2 -I$R/x86_64 -I$R -I$I -c $2 -o $D/s.o
   python3 - $R/x86_64/orbit.inc $D/t.c <<'PY'
 import sys,re
-s=open(sys.argv[1]).read(); out='#include <stdint.h>\n'
+s=open(sys.argv[1]).read(); out='#include <stdint.h>\n#define PQ_IOTA(c) c,c,c,c\n'
 for name,new in [('pq_iota','IOTA'),('pq_rotations','ROT')]:
     m=re.search(r'MLD_ALIGN static const uint64_t '+name+r'\[(\d+)\] = \{(.*?)\};',s,re.S)
     out+='__attribute__((aligned(32))) const uint64_t %s[%s] = {%s};\n'%(new,m.group(1),m.group(2))
