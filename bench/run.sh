@@ -25,6 +25,7 @@ CPU=$(($(nproc)-1))
 [ -x $H/pmu/run.sh ] && $H/pmu/run.sh $W/rec $I || true
 if ls $H/x4sched/*.S >/dev/null 2>&1; then echo "== x4 schedules =="; $H/x4run.sh $W/rec $I; fi
 if [ -x $H/perm/run.sh ]; then $H/perm/run.sh; fi
+if [ -x $H/co/run.sh ]; then echo "== co-run kernels =="; $H/co/run.sh $W/rec $I $CPU; fi
 if ls $H/nttsched/*.S >/dev/null 2>&1; then echo "== ntt schedules =="; $H/nttrun.sh $W/rec $I; fi
 if [ -s $H/prof.patch ]; then rm -rf prof; cp -r rec prof; (cd prof && patch -p1 -s < $H/prof.patch); build prof prof $H/drvp.c
   echo "== profile (rdtsc probes, rec) =="; taskset -c $CPU $W/v-prof wl.bin 10; fi
