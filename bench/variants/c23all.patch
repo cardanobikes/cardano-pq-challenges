@@ -1,27 +1,109 @@
 diff -ruN a/lanes.h b/lanes.h
---- a/lanes.h	2026-12-15 12:06:39.779770367 -0600
-+++ b/lanes.h	2026-12-15 12:06:39.781349857 -0600
-@@ -10,6 +10,11 @@
+--- a/lanes.h	2026-12-15 12:12:32.056350157 -0600
++++ b/lanes.h	2026-12-15 12:12:32.058099069 -0600
+@@ -1,6 +1,15 @@
+ /* SPDX-License-Identifier: Apache-2.0 OR ISC OR MIT */
+ #if defined(PQV_NATIVE_X86_64)
+-#define PQ_TAPE_WORDS 589
++/* Seven 112-word matrix slots, then the tr, mu and final-hash areas. */
++#define PQ_TAPE_WORDS 869
++#define PQ_TR 788
++#define PQ_MU 816
++/* The fifth Keccak state: stream_coq reads src, writes dst and swaps them
++ * every round (the third field is not used). */
++typedef struct {
++  uint64_t *src, *dst;
++  const uint64_t *rc;
++} pq_fifth;
+ #else
+ #define PQ_TAPE_WORDS 352
+ #endif
+@@ -10,6 +19,11 @@
  #endif
    MLD_ALIGN uint64_t tape[PQ_TAPE_WORDS];
  #if defined(PQV_NATIVE_X86_64)
-+  /* Timing control: a junk fifth state for stream_coq. */
-+  MLD_ALIGN uint64_t junk[2][25];
-+  struct { uint64_t *src, *dst; const uint64_t *rc; } co;
++  /* The fifth state (two buffers) and its cursor. */
++  MLD_ALIGN uint64_t fifth[2][25];
++  pq_fifth co;
 +#endif
 +#if defined(PQV_NATIVE_X86_64)
    /* Separate the dot-product inputs by a non-page-sized stride. */
    mld_polyvecl z;
    MLD_ALIGN uint8_t hash[832];
 diff -ruN a/x86_64/orbit.inc b/x86_64/orbit.inc
---- a/x86_64/orbit.inc	2026-12-15 12:06:39.779612170 -0600
-+++ b/x86_64/orbit.inc	2026-12-15 12:06:39.782576365 -0600
-@@ -59,6 +59,35 @@
+--- a/x86_64/orbit.inc	2026-12-15 12:12:32.056240288 -0600
++++ b/x86_64/orbit.inc	2026-12-15 12:12:32.059478150 -0600
+@@ -1,32 +1,34 @@
+ /* SPDX-License-Identifier: Apache-2.0 OR ISC OR MIT */
+-/* Start each matrix stream on a 32-byte boundary. Round five
+- * also writes the capacity, so each stream uses 109 words. The
+- * final spare word before the next stream guards its first load. */
+-#define PQ_STREAM(j,k) (8*(4 + 112*(j) + 21*(k)))
+-#define PQ_A(j,k) PQ_STREAM(j,k)
+-#define PQ_H PQ_STREAM(5,0)
+-/* The fifth field chains a further 136-byte absorb in lane zero. */
+-#define PQ_ROW3(b,c) {PQ_H,PQ_A(0,b),PQ_A(1,b),PQ_A(2,b),c}
+-#define PQ_ROW4(a,b) {PQ_A(0,a),PQ_A(1,b),PQ_A(2,b),PQ_A(3,b)}
+-#define PQ_FINAL(b) {PQ_H,PQ_A(1,b),PQ_A(2,b),PQ_A(4,b),(b)<4}
+-static const uint16_t pq_dest[24][5] = {
+-  PQ_ROW3(0,1),PQ_ROW3(1,1),PQ_ROW3(2,1),PQ_ROW3(3,1),PQ_ROW3(4,0),
+-  PQ_ROW3(0,1),PQ_ROW3(1,1),PQ_ROW3(2,1),PQ_ROW3(3,0),
+-  {PQ_H,PQ_A(0,4),PQ_A(3,0),PQ_A(4,0)},
+-  {PQ_A(0,0),PQ_H,PQ_A(3,1),PQ_A(4,1)},
+-  {PQ_A(0,1),PQ_H,PQ_A(3,2),PQ_A(4,2)},
+-  {PQ_A(0,2),PQ_A(1,4),PQ_A(3,3),PQ_A(4,3)},
+-  {PQ_A(0,3),PQ_A(2,4),PQ_A(3,4),PQ_A(4,4)},
+-  PQ_ROW4(4,0),PQ_ROW4(0,1),PQ_ROW4(1,2),PQ_ROW4(2,3),PQ_ROW4(3,4),
+-  {PQ_A(0,4),PQ_A(1,0),PQ_A(2,0),PQ_A(4,0)},
+-  PQ_FINAL(1),PQ_FINAL(2),PQ_FINAL(3),PQ_FINAL(4)
++/* Twenty-three four-state permutations (cardanobikes). Slot j of the tape
++ * holds one matrix stream: five 21-word blocks from word 4, each written
++ * with its capacity. Lanes: 0 tr, mu, 15, 13 (block 1), 14 (blocks 0-1),
++ * final hash 0-3; 1-3 the groups 0-2, 3-5, 6-8, 9-11, then 12, 13 and 14
++ * (blocks 2-4). The fifth state runs c, 12 (blocks 0-1) and 13 (block 0)
++ * during permutations 0-15. Slots: 0-2 the groups, 3-6 streams 12-15. */
++#define PQ_A(j,k) (8*(4 + 112*(j) + 21*(k)))
++#define PQ_T (8*PQ_TR)
++#define PQ_M (8*PQ_MU)
++#define PQ_H (8*(PQ_TAPE_WORDS-25))
++#define PQ_R3(z,k,c) {z,PQ_A(0,k),PQ_A(1,k),PQ_A(2,k),c}
++static const uint16_t pq_dest[23][5] = {
++  PQ_R3(PQ_T,0,1),PQ_R3(PQ_T,1,1),PQ_R3(PQ_T,2,1),PQ_R3(PQ_T,3,0),
++  PQ_R3(PQ_T,4,0),
++  PQ_R3(PQ_T,0,1),PQ_R3(PQ_T,1,1),PQ_R3(PQ_T,2,0),
++  PQ_R3(PQ_T,3,0),PQ_R3(PQ_T,4,0),
++  PQ_R3(PQ_M,0,0),
++  PQ_R3(PQ_A(6,0),1,0),PQ_R3(PQ_A(6,1),2,0),PQ_R3(PQ_A(6,2),3,0),
++  PQ_R3(PQ_A(6,3),4,0),PQ_R3(PQ_A(6,4),0,0),
++  PQ_R3(PQ_A(4,1),1,0),PQ_R3(PQ_A(5,0),2,0),PQ_R3(PQ_A(5,1),3,0),
++  PQ_R3(PQ_H,4,0),
++  {PQ_H,PQ_A(3,2),PQ_A(4,2),PQ_A(5,2),1},
++  {PQ_H,PQ_A(3,3),PQ_A(4,3),PQ_A(5,3),1},
++  {PQ_H,PQ_A(3,4),PQ_A(4,4),PQ_A(5,4),0}
+ };
+-#undef PQ_STREAM
+ #undef PQ_A
++#undef PQ_T
++#undef PQ_M
+ #undef PQ_H
+-#undef PQ_ROW3
+-#undef PQ_ROW4
+-#undef PQ_FINAL
++#undef PQ_R3
+ 
+ /* Iota constants rotated by the accumulated rho offset for each
+  * round. For a byte rotation r, shuffle byte j from j-r/8 mod 8.
+@@ -59,6 +61,115 @@
    PQ_IOTA(0x1000000008000000ULL),
    PQ_IOTA(0x8000000080008008ULL),
  };
++/* Four copies of the table, each followed by the scalar round constants of
++ * one quarter of the fifth state's permutation, one per 128 bytes:
++ * stream_coq reads them at 768 bytes past the iota pointer, which advances
++ * 128 per unrolled loop pass, and moves to the next copy (180 words on)
++ * between chained permutations. */
 +#define PQ_IOTA(c) c,c,c,c
-+MLD_ALIGN static const uint64_t pq_iota_q[1][180] = {
++MLD_ALIGN static const uint64_t pq_iota_q[4][180] = {
 +  {PQ_IOTA(0x0000001000000000ULL),
 +  PQ_IOTA(0x0000000000808200ULL),
 +  PQ_IOTA(0x0808a80000000000ULL),
@@ -46,37 +128,287 @@ diff -ruN a/x86_64/orbit.inc b/x86_64/orbit.inc
 +  PQ_IOTA(0x0000008080800000ULL),
 +  PQ_IOTA(0x1000000008000000ULL),
 +  PQ_IOTA(0x8000000080008008ULL),
-+  0x0000000000000001ULL, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x0000000000008082ULL, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x800000000000808aULL, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x8000000080008000ULL, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x000000000000808bULL, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x0000000080000001ULL, 0, 0, 0}
++  0x0000000000000001ULL, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x0000000000008082ULL, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x800000000000808aULL, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x8000000080008000ULL, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x000000000000808bULL, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x0000000080000001ULL, 0, 0, 0},
++  {PQ_IOTA(0x0000001000000000ULL),
++  PQ_IOTA(0x0000000000808200ULL),
++  PQ_IOTA(0x0808a80000000000ULL),
++  PQ_IOTA(0x0000800080008000ULL),
++  PQ_IOTA(0x08b0000000000008ULL),
++  PQ_IOTA(0x0080000001000000ULL),
++  PQ_IOTA(0x1800000008000808ULL),
++  PQ_IOTA(0x0000800980000000ULL),
++  PQ_IOTA(0x00000000000008a0ULL),
++  PQ_IOTA(0x0000880000000000ULL),
++  PQ_IOTA(0x0000080008009000ULL),
++  PQ_IOTA(0x000a000000008000ULL),
++  PQ_IOTA(0x0008000808b00000ULL),
++  PQ_IOTA(0x8b80000000000000ULL),
++  PQ_IOTA(0x0000080898000000ULL),
++  PQ_IOTA(0x8000000000008003ULL),
++  PQ_IOTA(0x0008002800000000ULL),
++  PQ_IOTA(0x0000000000008080ULL),
++  PQ_IOTA(0x0800a00000000000ULL),
++  PQ_IOTA(0x00008000000a8000ULL),
++  PQ_IOTA(0x0818000000080008ULL),
++  PQ_IOTA(0x0000008080800000ULL),
++  PQ_IOTA(0x1000000008000000ULL),
++  PQ_IOTA(0x8000000080008008ULL),
++  0x8000000080008081ULL, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x8000000000008009ULL, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x000000000000008aULL, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x0000000000000088ULL, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x0000000080008009ULL, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x000000008000000aULL, 0, 0, 0},
++  {PQ_IOTA(0x0000001000000000ULL),
++  PQ_IOTA(0x0000000000808200ULL),
++  PQ_IOTA(0x0808a80000000000ULL),
++  PQ_IOTA(0x0000800080008000ULL),
++  PQ_IOTA(0x08b0000000000008ULL),
++  PQ_IOTA(0x0080000001000000ULL),
++  PQ_IOTA(0x1800000008000808ULL),
++  PQ_IOTA(0x0000800980000000ULL),
++  PQ_IOTA(0x00000000000008a0ULL),
++  PQ_IOTA(0x0000880000000000ULL),
++  PQ_IOTA(0x0000080008009000ULL),
++  PQ_IOTA(0x000a000000008000ULL),
++  PQ_IOTA(0x0008000808b00000ULL),
++  PQ_IOTA(0x8b80000000000000ULL),
++  PQ_IOTA(0x0000080898000000ULL),
++  PQ_IOTA(0x8000000000008003ULL),
++  PQ_IOTA(0x0008002800000000ULL),
++  PQ_IOTA(0x0000000000008080ULL),
++  PQ_IOTA(0x0800a00000000000ULL),
++  PQ_IOTA(0x00008000000a8000ULL),
++  PQ_IOTA(0x0818000000080008ULL),
++  PQ_IOTA(0x0000008080800000ULL),
++  PQ_IOTA(0x1000000008000000ULL),
++  PQ_IOTA(0x8000000080008008ULL),
++  0x000000008000808bULL, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x800000000000008bULL, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x8000000000008089ULL, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x8000000000008003ULL, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x8000000000008002ULL, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x8000000000000080ULL, 0, 0, 0},
++  {PQ_IOTA(0x0000001000000000ULL),
++  PQ_IOTA(0x0000000000808200ULL),
++  PQ_IOTA(0x0808a80000000000ULL),
++  PQ_IOTA(0x0000800080008000ULL),
++  PQ_IOTA(0x08b0000000000008ULL),
++  PQ_IOTA(0x0080000001000000ULL),
++  PQ_IOTA(0x1800000008000808ULL),
++  PQ_IOTA(0x0000800980000000ULL),
++  PQ_IOTA(0x00000000000008a0ULL),
++  PQ_IOTA(0x0000880000000000ULL),
++  PQ_IOTA(0x0000080008009000ULL),
++  PQ_IOTA(0x000a000000008000ULL),
++  PQ_IOTA(0x0008000808b00000ULL),
++  PQ_IOTA(0x8b80000000000000ULL),
++  PQ_IOTA(0x0000080898000000ULL),
++  PQ_IOTA(0x8000000000008003ULL),
++  PQ_IOTA(0x0008002800000000ULL),
++  PQ_IOTA(0x0000000000008080ULL),
++  PQ_IOTA(0x0800a00000000000ULL),
++  PQ_IOTA(0x00008000000a8000ULL),
++  PQ_IOTA(0x0818000000080008ULL),
++  PQ_IOTA(0x0000008080800000ULL),
++  PQ_IOTA(0x1000000008000000ULL),
++  PQ_IOTA(0x8000000080008008ULL),
++  0x000000000000800aULL, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x800000008000000aULL, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x8000000080008081ULL, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x8000000000008080ULL, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x0000000080000001ULL, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x8000000080008008ULL, 0, 0, 0}
 +};
 +#undef PQ_IOTA
  #undef PQ_IOTA
  MLD_ALIGN static const uint64_t pq_rotations[24] = {
    0x0605040302010007ULL, 0x0e0d0c0b0a09080fULL, 0x0605040302010007ULL, 0x0e0d0c0b0a09080fULL,
-@@ -74,11 +103,19 @@
+@@ -74,6 +185,27 @@
      const uint64_t *masks, uint64_t *tape,
      const uint16_t *offsets, const uint8_t *block);
  
 +MLD_SYSV_ABI
 +void MLD_NAMESPACE(stream_coq)(uint64_t *a, const uint64_t *rc,
 +    const uint64_t *masks, uint64_t *tape,
-+    const uint16_t *offsets, const uint8_t *block, void *co);
++    const uint16_t *offsets, const uint8_t *block, pq_fifth *co);
 +
-+/* Timing control: every four-state call also runs a junk fifth state. */
++/* Four-state permutations that also run quarters q, q+1, ... of the fifth
++ * state's permutation (one quarter per chained permutation). */
++static MLD_INLINE void pq_cstep(pq_workspace *w, unsigned tick,
++                                const uint8_t *block, unsigned q)
++{
++  MLD_NAMESPACE(stream_coq)(w->lanes,pq_iota_q[q],pq_rotations,w->tape,
++                             pq_dest[tick],block,&w->co);
++}
++
++static MLD_INLINE void pq_cofresh(pq_workspace *w)
++{
++  w->co.src = w->fifth[0];
++  w->co.dst = w->fifth[1];
++  w->co.rc = NULL;
++}
++
  static MLD_INLINE void pq_step(pq_workspace *w, unsigned tick,
                                 const uint8_t *block)
  {
--  MLD_NAMESPACE(stream_avx2)(w->lanes,pq_iota,pq_rotations,w->tape,
--                              pq_dest[tick],block);
-+  w->co.src = w->junk[0];
-+  w->co.dst = w->junk[1];
-+  MLD_NAMESPACE(stream_coq)(w->lanes,pq_iota_q[0],pq_rotations,w->tape,
-+                             pq_dest[tick],block,&w->co);
+@@ -104,7 +236,7 @@
+ #define PQ_HEADER(n) (0x1f0000ULL | (((n) >> 2) << 8) | ((n) & 3))
+ #define PQ_THREE(n) {0, PQ_HEADER(n), PQ_HEADER((n)+1), PQ_HEADER((n)+2)}
+ MLD_ALIGN static const uint64_t pq_headers[4][4] = {
+-  PQ_THREE(0), PQ_THREE(3), PQ_THREE(10), PQ_THREE(13)
++  PQ_THREE(0), PQ_THREE(3), PQ_THREE(6), PQ_THREE(9)
+ };
+ #undef PQ_THREE
+ #undef PQ_HEADER
+@@ -135,25 +267,56 @@
+   pq_sample(&w->row.vec[id%4],(const uint8_t *)buf,buf+84);
  }
  
- static MLD_NOINLINE void pq_move(uint64_t *s, const uint64_t *x)
++/* A fresh SHAKE128 matrix stream in the fifth state. */
++static MLD_INLINE void pq_costream(pq_workspace *w, unsigned id,
++                                   const uint8_t *pk)
++{
++  uint64_t *x = w->fifth[0];
++  memcpy(x,pk,32);
++  x[4] = pq_nonce(id);
++  memset(x+5,0,160);
++  x[20] = 1ULL << 63;
++  pq_cofresh(w);
++}
++
++/* Block k of a matrix stream from the fifth state (with its capacity
++ * when a lane resumes the stream from the tape), then continue. */
++static MLD_INLINE void pq_coblock(pq_workspace *w, unsigned slot, unsigned k,
++                                  unsigned words)
++{
++  memcpy(w->tape+112*slot+4+21*k,w->fifth[0],8*words);
++  pq_cofresh(w);
++}
++
+ /* The four states stay interleaved after every permutation. Only the
+- * initial blocks, hash absorb lanes and the two resumed streams need
+- * writes. The final state of a short sample lives in its tape slot. */
++ * initial blocks, hash absorb lanes and the resumed streams need writes. */
+ static MLD_NOINLINE void pq_run(pq_workspace *w, const uint8_t *pk,
+                                const uint8_t *msg, const uint8_t *sig)
+ {
+-  uint64_t *s = w->lanes, *t = w->tape+564;
++  uint64_t *s = w->lanes, *t = w->tape+PQ_TR, *x = w->fifth[0];
+   unsigned k;
+   memset(s,0,800);
+-  for (k = 0; k < 5; k++) w->tape[112*k+3] = 0;
+-  /* [tr,0,1,2] x5, [tr,3,4,5] x4. */
++  for (k = 0; k < 7; k++) w->tape[112*k+3] = 0;
++  /* The fifth state starts with SHAKE256(c~) for SampleInBall. */
++  memset(x,0,200);
++  memcpy(x,sig,32);
++  x[4] = 31;
++  x[16] = 1ULL << 63;
++  pq_cofresh(w);
++  /* [tr,0,1,2] x5, [tr,3,4,5] x5: lane zero absorbs the public key. */
+   MLD_NAMESPACE(pq_group)(s,pk,pq_headers[0]);
+-  pq_step(w,0,pk);
++  pq_cstep(w,0,pk,0);
++  pq_ball(w,x);
++  pq_costream(w,12,pk);
++  pq_cstep(w,4,pk+544,0);
+   pq_take(w,0,0);
+   pq_take(w,1,1);
+   pq_take(w,2,2);
+   MLD_NAMESPACE(pq_group)(s,pk,pq_headers[1]);
+-  pq_step(w,5,pk+680);
+-  /* [tr,3,7,8] with the last 88 public key bytes. */
++  pq_cstep(w,5,pk+680,1);
++  pq_coblock(w,3,0,21);
++  pq_cstep(w,8,pk+1088,0);
++  /* The last 88 public key bytes and the SHAKE256 padding. */
+   for (k = 0; k < 11; k++)
+   {
+     uint64_t v;
+@@ -162,51 +325,50 @@
+   }
+   s[4*11] ^= 31;
+   s[4*16] ^= 1ULL << 63;
+-  pq_prepare(s+2,7,pk);
+-  pq_prepare(s+3,8,pk);
+-  pq_step(w,9,NULL);
++  pq_cstep(w,9,NULL,1);
+   pq_take(w,3,0);
+-
+-  /* [6,mu/c/4/5,7,8]. A4 and A5 resume in lane 1. */
+-  pq_prepare(s,6,pk);
+-  pq_mu32(t,msg);
+-  pq_move(s+1,t);
+-  pq_step(w,10,NULL);
+-  memcpy(w->hash,t,64);
+-  memcpy(t,sig,32);
+-  memset(t+4,0,168);
+-  t[4] = 31;
+-  t[16] = 1ULL << 63;
+-  pq_move(s+1,t);
+-  pq_step(w,11,NULL);
+-  pq_ball(w,t);
+   pq_row(w,0,pk);
+-  for (k = 1; k <= 2; k++)
+-  {
+-    pq_move(s+1,w->tape+112*k+67);
+-    pq_step(w,11+k,NULL);
+-    pq_take(w,3+k,k);
+-  }
+-  pq_take(w,7,3);
+-
+-  /* [6/9,10,11,12] then [9/final,13,14,15]. Leave A8 in slot 4
+-   * until row 1 is consumed and A12 in slot 3 until row 2 is
+-   * consumed. Route A15 to the freed slot 4. One decoded row suffices. */
+-  for (k = 0; k < 2; k++)
+-  {
+-    unsigned id = 10 + k*3, tick = 14 + k*5, j;
+-    MLD_NAMESPACE(pq_group)(s,pk,pq_headers[k+2]);
+-    pq_step(w,tick,NULL);
+-    pq_take(w,id-4,0);
+-    pq_row(w,k+1,pk);
+-    pq_take(w,8+4*k,4-k);
+-    if (k == 0) pq_prepare(s,9,pk);
+-    else for (j = 0; j < 25; j++) s[4*j] = 0;
+-    if (k) pq_step(w,tick+1,w->hash);
+-    else for (j = 0; j < 4; j++) pq_step(w,tick+1+j,NULL);
+-    pq_take(w,id,1);
+-    pq_take(w,id+1,2);
+-  }
+-  pq_take(w,15,4);
++  pq_take(w,4,1);
++  pq_take(w,5,2);
++  /* [mu,6,7,8], then [15,6,7,8] x4. */
++  MLD_NAMESPACE(pq_group)(s,pk,pq_headers[2]);
++  pq_mu32(t,msg);
++  pq_move(s,t);
++  pq_cstep(w,10,NULL,2);
++  memcpy(w->hash,w->tape+PQ_MU,64);
++  pq_prepare(s,15,pk);
++  pq_cstep(w,11,NULL,3);
++  pq_coblock(w,3,1,25);
++  pq_costream(w,13,pk);
++  for (k = 0; k < 3; k++) pq_cstep(w,12+k,NULL,k);
++  pq_take(w,6,0);
++  pq_take(w,7,1);
++  pq_row(w,1,pk);
++  pq_take(w,8,2);
++  /* [15,9,10,11], then 13 (block 1) and 14 (blocks 0-1) in lane zero. */
++  MLD_NAMESPACE(pq_group)(s,pk,pq_headers[3]);
++  pq_cstep(w,15,NULL,3);
++  pq_coblock(w,4,0,21);
++  pq_move(s,x);
++  pq_cstep(w,16,NULL,0);
++  pq_prepare(s,14,pk);
++  pq_cstep(w,17,NULL,1);
++  pq_cstep(w,18,NULL,2);
++  /* [hash,9,10,11]: the first final-hash block needs mu and row 0 only. */
++  for (k = 0; k < 25; k++) s[4*k] = 0;
++  pq_cstep(w,19,w->hash,3);
++  pq_take(w,9,0);
++  pq_take(w,10,1);
++  pq_take(w,11,2);
++  pq_row(w,2,pk);
++  pq_take(w,15,6);
++  /* [hash,12,13,14] x3: the resumed streams finish in lanes 1-3. */
++  pq_move(s+1,w->tape+112*3+4+21);
++  pq_move(s+2,w->tape+112*4+4+21);
++  pq_move(s+3,w->tape+112*5+4+21);
++  pq_cstep(w,20,w->hash+136,0);
++  pq_take(w,12,3);
++  pq_take(w,13,4);
++  pq_take(w,14,5);
+   pq_row(w,3,pk);
+ }
 diff -ruN a/x86_64/stream_coq.S b/x86_64/stream_coq.S
 --- a/x86_64/stream_coq.S	1969-12-31 18:00:00.000000000 -0600
-+++ b/x86_64/stream_coq.S	2026-12-15 12:06:39.782759643 -0600
++++ b/x86_64/stream_coq.S	2026-12-15 12:12:32.059713963 -0600
 @@ -0,0 +1,1764 @@
 +/* SPDX-License-Identifier: Apache-2.0 OR ISC OR MIT */
 +/* stream_coq: stream_avx2 (ramosn-mldsa44-paired, after lisicky-crest) with
@@ -1806,7 +2138,7 @@ diff -ruN a/x86_64/stream_coq.S b/x86_64/stream_coq.S
 +        vpandn %ymm6, %ymm5, %ymm0
 +        vpxor %ymm9, %ymm0, %ymm0
 +        vmovdqa %ymm0, 768(%rdi)
-+        subq $736, %rsi
++        addq $704, %rsi  /* next quarter table (180 words on) */
 +        movq 640(%rsp), %rcx
 +        movq 648(%rsp), %r8
 +        jmp Lcq_squeeze

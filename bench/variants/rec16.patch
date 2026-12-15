@@ -1,0 +1,28 @@
+diff -ruN a/x86_64/orbit.inc b/x86_64/orbit.inc
+--- a/x86_64/orbit.inc	2026-12-15 12:12:32.074928350 -0600
++++ b/x86_64/orbit.inc	2026-12-15 12:12:32.077800313 -0600
+@@ -10,8 +10,8 @@
+ #define PQ_ROW4(a,b) {PQ_A(0,a),PQ_A(1,b),PQ_A(2,b),PQ_A(3,b)}
+ #define PQ_FINAL(b) {PQ_H,PQ_A(1,b),PQ_A(2,b),PQ_A(4,b),(b)<4}
+ static const uint16_t pq_dest[24][5] = {
+-  PQ_ROW3(0,1),PQ_ROW3(1,1),PQ_ROW3(2,1),PQ_ROW3(3,1),PQ_ROW3(4,0),
+-  PQ_ROW3(0,1),PQ_ROW3(1,1),PQ_ROW3(2,1),PQ_ROW3(3,0),
++  PQ_ROW3(0,1),PQ_ROW3(1,1),PQ_ROW3(2,1),PQ_ROW3(3,0),PQ_ROW3(4,0),
++  PQ_ROW3(0,1),PQ_ROW3(1,1),PQ_ROW3(2,0),PQ_ROW3(3,0),
+   {PQ_H,PQ_A(0,4),PQ_A(3,0),PQ_A(4,0)},
+   {PQ_A(0,0),PQ_H,PQ_A(3,1),PQ_A(4,1)},
+   {PQ_A(0,1),PQ_H,PQ_A(3,2),PQ_A(4,2)},
+@@ -148,11 +148,13 @@
+   /* [tr,0,1,2] x5, [tr,3,4,5] x4. */
+   MLD_NAMESPACE(pq_group)(s,pk,pq_headers[0]);
+   pq_step(w,0,pk);
++  pq_step(w,4,pk+544);
+   pq_take(w,0,0);
+   pq_take(w,1,1);
+   pq_take(w,2,2);
+   MLD_NAMESPACE(pq_group)(s,pk,pq_headers[1]);
+   pq_step(w,5,pk+680);
++  pq_step(w,8,pk+1088);
+   /* [tr,3,7,8] with the last 88 public key bytes. */
+   for (k = 0; k < 11; k++)
+   {
