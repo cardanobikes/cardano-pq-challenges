@@ -1,5 +1,5 @@
 #!/bin/bash
-# Benchmark the mldsa44-verify record (cardanobikes-scalar-tail) against
+# Benchmark the mldsa44-verify record (lisicky-crest by default) against
 # variant patches (bench/variants/*.patch, -p1 against the patched src/).
 # TSC per verify on the judge's workload; variants interleaved on one core.
 set -euo pipefail
@@ -11,7 +11,7 @@ C=$W/up/challenges/mldsa44-verify
 $W/target/release/cases --raw workload ${SEED:-7} > wl.bin
 I=$C/reference/include
 F="-std=c99 -O2 -fno-stack-protector -fno-jump-tables -march=x86-64 -mtune=generic -fcf-protection=none -mavx2 -mpopcnt -mbmi -mbmi2 -madx -I$I"
-cp -r $C/baseline base && (cd base && patch -p1 -s < $C/submissions/${RECORD:-cardanobikes-trident-sched}.patch) && mv base/src rec
+cp -r $C/baseline base && (cd base && patch -p1 -s < $C/submissions/${RECORD:-lisicky-crest}.patch) && mv base/src rec
 build() { # name dir [driver]
   local T=$W/obj-$1; mkdir -p $T
   for u in $2/x86_64/*.c $2/x86_64/*.S; do gcc-13 $F -c $u -o $T/$(basename $u).o; done
