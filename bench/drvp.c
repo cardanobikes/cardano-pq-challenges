@@ -16,6 +16,6 @@ int main(int argc,char**argv){
  per[r]=d; if(d<best)best=d;}
   /* median */
   for(int i=0;i<reps;i++)for(int j=i+1;j<reps;j++)if(per[j]<per[i]){uint64_t t=per[i];per[i]=per[j];per[j]=t;}
-  {extern uint64_t pt_acc[8],pt_cnt[8]; const char*nm[]={"x4step","take","dot","invntt","subtract","pack","finish","pre(hint,unpk,fwd)"}; for(int i=0;i<8;i++) printf("%-12s calls/verify %.2f  TSC/verify %.0f  per-call %.0f\n",nm[i],(double)pt_cnt[i]/(n*reps),(double)pt_acc[i]/(n*reps),(double)pt_acc[i]/(pt_cnt[i]?pt_cnt[i]:1));}
+  {extern uint64_t pt_acc[8],pt_cnt[8]; const char*nm[]={"x4step","take","row","ball","glue","coblock","finish","-"}; for(int i=0;i<8;i++) printf("%-12s calls/verify %.2f  TSC/verify %.0f  per-call %.0f\n",nm[i],(double)pt_cnt[i]/(n*reps),(double)pt_acc[i]/(n*reps),(double)pt_acc[i]/(pt_cnt[i]?pt_cnt[i]:1));}
   printf("ok=%ld/%ld  min %.0f  med %.0f TSC/verify\n",ok/reps,(long)n,(double)best/n,(double)per[reps/2]/n);
 }

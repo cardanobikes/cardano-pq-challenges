@@ -19,7 +19,8 @@ build() { # name dir [driver]
 }
 names="rec"; build rec rec
 for p in $H/variants/*.patch; do n=$(basename $p .patch); rm -rf $n; cp -r rec $n
-  [ -s $p ] && (cd $n && patch -p1 -s < $p); build $n $n; names="$names $n"; done
+  [ -s $p ] && (cd $n && patch -p1 -s < $p)
+  case $n in *p) build $n $n $H/drvp.c; profs="${profs:-} $n";; *) build $n $n; names="$names $n";; esac; done
 CPU=$(($(nproc)-1))
 [ -x $H/pmu/run.sh ] && $H/pmu/run.sh $W/rec $I || true
 if ls $H/x4sched/*.S >/dev/null 2>&1; then echo "== x4 schedules =="; $H/x4run.sh $W/rec $I; fi
@@ -27,6 +28,7 @@ if [ -x $H/perm/run.sh ]; then $H/perm/run.sh; fi
 if ls $H/nttsched/*.S >/dev/null 2>&1; then echo "== ntt schedules =="; $H/nttrun.sh $W/rec $I; fi
 if [ -s $H/prof.patch ]; then rm -rf prof; cp -r rec prof; (cd prof && patch -p1 -s < $H/prof.patch); build prof prof $H/drvp.c
   echo "== profile (rdtsc probes, rec) =="; taskset -c $CPU $W/v-prof wl.bin 10; fi
+for n in ${profs:-}; do echo "== profile $n =="; taskset -c $CPU $W/v-$n wl.bin 10; done
 for r in $(seq 1 ${ROUNDS:-15}); do for n in $names; do
   taskset -c $CPU $W/v-$n wl.bin 10 | awk -v n=$n '{if($1!="ok=768/1024"){print "WRONG",n,$1 > "/dev/stderr"; exit 1} print n, $3, $5}' >> res.txt; done; done
 python3 - <<'PY'
