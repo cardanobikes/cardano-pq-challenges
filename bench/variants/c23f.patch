@@ -1,7 +1,7 @@
 diff -ruN a/lanes.h b/lanes.h
---- a/lanes.h	2026-12-15 12:19:08.072833469 -0600
-+++ b/lanes.h	2026-12-15 12:19:08.074406984 -0600
-@@ -1,6 +1,15 @@
+--- a/lanes.h	2026-12-15 12:29:16.626321904 -0600
++++ b/lanes.h	2026-12-15 12:29:16.628023296 -0600
+@@ -1,6 +1,14 @@
  /* SPDX-License-Identifier: Apache-2.0 OR ISC OR MIT */
  #if defined(PQV_NATIVE_X86_64)
 -#define PQ_TAPE_WORDS 589
@@ -10,15 +10,14 @@ diff -ruN a/lanes.h b/lanes.h
 +#define PQ_TR 788
 +#define PQ_MU 816
 +/* The fifth Keccak state: stream_coq reads src, writes dst and swaps them
-+ * every round (the third field is not used). */
++ * every scalar round (cardanobikes). */
 +typedef struct {
 +  uint64_t *src, *dst;
-+  const uint64_t *rc;
 +} pq_fifth;
  #else
  #define PQ_TAPE_WORDS 352
  #endif
-@@ -10,6 +19,11 @@
+@@ -10,6 +18,11 @@
  #endif
    MLD_ALIGN uint64_t tape[PQ_TAPE_WORDS];
  #if defined(PQV_NATIVE_X86_64)
@@ -31,8 +30,8 @@ diff -ruN a/lanes.h b/lanes.h
    mld_polyvecl z;
    MLD_ALIGN uint8_t hash[832];
 diff -ruN a/x86_64/orbit.inc b/x86_64/orbit.inc
---- a/x86_64/orbit.inc	2026-12-15 12:19:08.072113095 -0600
-+++ b/x86_64/orbit.inc	2026-12-15 12:19:08.075689408 -0600
+--- a/x86_64/orbit.inc	2026-12-15 12:29:16.625827652 -0600
++++ b/x86_64/orbit.inc	2026-12-15 12:29:16.629232606 -0600
 @@ -1,32 +1,34 @@
  /* SPDX-License-Identifier: Apache-2.0 OR ISC OR MIT */
 -/* Start each matrix stream on a 32-byte boundary. Round five
@@ -211,7 +210,7 @@ diff -ruN a/x86_64/orbit.inc b/x86_64/orbit.inc
  #undef PQ_IOTA
  MLD_ALIGN static const uint64_t pq_rotations[24] = {
    0x0605040302010007ULL, 0x0e0d0c0b0a09080fULL, 0x0605040302010007ULL, 0x0e0d0c0b0a09080fULL,
-@@ -74,6 +187,27 @@
+@@ -74,6 +187,26 @@
      const uint64_t *masks, uint64_t *tape,
      const uint16_t *offsets, const uint8_t *block);
  
@@ -233,13 +232,12 @@ diff -ruN a/x86_64/orbit.inc b/x86_64/orbit.inc
 +{
 +  w->co.src = w->fifth[0];
 +  w->co.dst = w->fifth[1];
-+  w->co.rc = NULL;
 +}
 +
  static MLD_INLINE void pq_step(pq_workspace *w, unsigned tick,
                                 const uint8_t *block)
  {
-@@ -104,7 +238,7 @@
+@@ -104,7 +237,7 @@
  #define PQ_HEADER(n) (0x1f0000ULL | (((n) >> 2) << 8) | ((n) & 3))
  #define PQ_THREE(n) {0, PQ_HEADER(n), PQ_HEADER((n)+1), PQ_HEADER((n)+2)}
  MLD_ALIGN static const uint64_t pq_headers[4][4] = {
@@ -248,7 +246,7 @@ diff -ruN a/x86_64/orbit.inc b/x86_64/orbit.inc
  };
  #undef PQ_THREE
  #undef PQ_HEADER
-@@ -135,25 +269,56 @@
+@@ -135,25 +268,56 @@
    pq_sample(&w->row.vec[id%4],(const uint8_t *)buf,buf+84);
  }
  
@@ -313,7 +311,7 @@ diff -ruN a/x86_64/orbit.inc b/x86_64/orbit.inc
    for (k = 0; k < 11; k++)
    {
      uint64_t v;
-@@ -162,51 +327,50 @@
+@@ -162,51 +326,50 @@
    }
    s[4*11] ^= 31;
    s[4*16] ^= 1ULL << 63;
@@ -409,35 +407,16 @@ diff -ruN a/x86_64/orbit.inc b/x86_64/orbit.inc
    pq_row(w,3,pk);
  }
 diff -ruN a/x86_64/pq_inverse.S b/x86_64/pq_inverse.S
---- a/x86_64/pq_inverse.S	2026-12-15 12:19:08.072330095 -0600
-+++ b/x86_64/pq_inverse.S	2026-12-15 12:19:08.075492738 -0600
-@@ -1,500 +1,482 @@
- /* SPDX-License-Identifier: Apache-2.0 OR ISC OR MIT */
--/* Loop bodies reordered by a dependency-preserving list scheduler with
-- * registers re-allocated (cardanobikes); same operations as
-- * lisicky-trident, whose design this is. */
--/* SysV. rdi is the aligned matrix row, rdx the transformed z. rsi is the
-- * table described in roots.inc. ymm15 selects bit 15, ymm14
-- * holds the pair (128,8191).
-- * Single-use root loads are folded into the multiply-add.
-- * Reused roots stay in registers across independent butterflies. */
-+
-+
-+
- #include "backend.h"
- .text
- .balign 4
- .global MLD_ASM_NAMESPACE(pq_inverse)
- MLD_ASM_FN_SYMBOL(pq_inverse)
-         .cfi_startproc
--        /* Bias both input pointers to reach the first polynomial
--         * of each tile with signed byte displacements. */
-+        
-         leaq 128(%rdi), %r8
-         leaq 128(%rdx), %r9
+--- a/x86_64/pq_inverse.S	2026-12-15 12:29:16.625951517 -0600
++++ b/x86_64/pq_inverse.S	2026-12-15 12:29:16.629082889 -0600
+@@ -20,481 +20,473 @@
          leaq 3840(%rsi), %rdx
          addq $512, %rsi
          xorl %eax, %eax
++        /* The tile body below is list-scheduled (critical path first,
++         * at most 15 live vector registers, then re-allocated; cardanobikes)
++         * from ramosn's fused four-column dot product and first inverse
++         * layers. ymm14 and ymm15 stay live into Lpq_inverse_wide. */
  Lpq_inverse_tiles:
 -        /* Keep all eight dot vectors in registers. For a column
 -         * product sum P, m = low32(P * q^-1). P and m*q have
@@ -1323,39 +1302,27 @@ diff -ruN a/x86_64/pq_inverse.S b/x86_64/pq_inverse.S
          vmovdqa %ymm5, 224(%rdi,%rax)
          addq $256, %r8
          addq $256, %r9
-@@ -545,8 +527,7 @@
-         vpaddd %ymm3, %ymm8, %ymm3
-         vpaddd %ymm5, %ymm9, %ymm5
-         vpaddd %ymm7, %ymm10, %ymm7
--        /* Stride 64. The low pair in each group needs the scaled
--         * root. The high pair already received the scale at stride 32. */
-+        
-         vpsubd %ymm2, %ymm0, %ymm8
-         vpaddd %ymm2, %ymm0, %ymm0
-         vpsubd %ymm3, %ymm1, %ymm9
-@@ -587,7 +568,7 @@
-         vpaddd %ymm3, %ymm9, %ymm3
-         vpaddd %ymm6, %ymm10, %ymm6
-         vpaddd %ymm7, %ymm11, %ymm7
--        /* Stride 128. Scale only outputs 0..31 and 128..159. */
-+        
-         vpsubd %ymm6, %ymm2, %ymm8
-         vpaddd %ymm6, %ymm2, %ymm2
-         vpsubd %ymm7, %ymm3, %ymm9
 diff -ruN a/x86_64/stream_coq.S b/x86_64/stream_coq.S
 --- a/x86_64/stream_coq.S	1969-12-31 18:00:00.000000000 -0600
-+++ b/x86_64/stream_coq.S	2026-12-15 12:19:08.075950433 -0600
-@@ -0,0 +1,1565 @@
++++ b/x86_64/stream_coq.S	2026-12-15 12:29:16.629411260 -0600
+@@ -0,0 +1,1568 @@
 +/* SPDX-License-Identifier: Apache-2.0 OR ISC OR MIT */
-+/* stream_coq: stream_avx2 (ramosn-mldsa44-paired, after lisicky-crest) with
-+ * half a scalar Keccak-f1600 round of a fifth state interleaved into each
-+ * Lcq_first round (loop unrolled by two), so each four-state permutation
-+ * also advances the fifth state by six rounds (generated by mkcoq.py,
-+ * cardanobikes). The vector
-+ * unit and the scalar integer units work at once. The seventh argument
-+ * points to {uint64_t *src, uint64_t *dst, const uint64_t *rc}: the scalar
-+ * round reads src, writes dst, swaps them and XORs *rc++ into lane zero.
-+ * Callee-saved rbx, rbp and r12-r15 are preserved. */
++/* stream_coq: stream_avx2 (ramosn-mldsa44-paired, after lisicky-crest) that
++ * also runs a fifth Keccak-f1600 state on the scalar integer units, which
++ * the four-state AVX2 rounds leave idle (cardanobikes; generated from
++ * stream_avx2 by a script). Each pass of the two-round loop interleaves half
++ * of one scalar round into its Lcq_first round, so one four-state
++ * permutation advances the fifth state by six rounds and four of them run a
++ * whole fifth permutation. The loop keeps one copy of Lcq_second and two of
++ * Lcq_first: bit 6 of the iota pointer, which moves 64 bytes per pass
++ * through a 128-byte aligned table, picks the copy holding theta and planes
++ * 0-1 or the copy holding planes 2-4. The scalar round constant lies 768
++ * bytes past the iota pointer. Chained permutations move the pointer to the
++ * next 192-word table (the next quarter of the fifth permutation). The
++ * seventh argument points to {uint64_t *src, uint64_t *dst}: each scalar
++ * round reads src, writes dst and swaps them. The scalar round keeps D in
++ * the stack frame. Callee-saved rbx, rbp and r12-r15 are preserved. The
++ * fifth state is public data, like everything verify hashes. */
 +#include "backend.h"
 +
 +#if defined(MLD_SYS_X86_64_AVX2) && \
@@ -1390,8 +1357,6 @@ diff -ruN a/x86_64/stream_coq.S b/x86_64/stream_coq.S
 +        movq %rax, 736(%rsp)
 +        movq 0(%rax), %r14
 +        movq 8(%rax), %r15
-+        movq 16(%rax), %rax
-+        movq %rax, 712(%rsp)
 +        /* A VEX vmovq clears the other three lanes. Combine the
 +         * rate update with the first theta parity accumulation.
 +         * The pointer depends only on the fixed public schedule. */
@@ -2883,8 +2848,6 @@ diff -ruN a/x86_64/stream_coq.S b/x86_64/stream_coq.S
 +        movq 736(%rsp), %rax
 +        movq %r14, 0(%rax)
 +        movq %r15, 8(%rax)
-+        movq 712(%rsp), %rcx
-+        movq %rcx, 16(%rax)
 +        movq 720(%rsp), %r11
 +        vzeroupper
 +        movq %r11, %rsp
