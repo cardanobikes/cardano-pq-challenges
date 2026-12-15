@@ -1726,7 +1726,7 @@ Lcq_chain:
         vpandn %ymm6, %ymm5, %ymm0
         vpxor %ymm9, %ymm0, %ymm0
         vmovdqa %ymm0, 768(%rdi)
-        subq $736, %rsi
+        addq $704, %rsi  /* next quarter table (180 words on) */
         movq 640(%rsp), %rcx
         movq 648(%rsp), %r8
         jmp Lcq_squeeze
