@@ -30,6 +30,7 @@ if ls $H/nttsched/*.S >/dev/null 2>&1; then echo "== ntt schedules =="; $H/nttru
 if [ -s $H/prof.patch ]; then rm -rf prof; cp -r rec prof; (cd prof && patch -p1 -s < $H/prof.patch); build prof prof $H/drvp.c
   echo "== profile (rdtsc probes, rec) =="; taskset -c $CPU $W/v-prof wl.bin 10; fi
 for n in ${profs:-}; do echo "== profile $n =="; taskset -c $CPU $W/v-$n wl.bin 10; done
+if [ -s $H/phase.list ]; then echo "== layout phases =="; $H/phase.sh $W $I $CPU $H/drv.c $(cat $H/phase.list); fi
 for r in $(seq 1 ${ROUNDS:-15}); do for n in $names; do
   taskset -c $CPU $W/v-$n wl.bin 10 | awk -v n=$n '{if($1!="ok=768/1024"){print "WRONG",n,$1 > "/dev/stderr"; exit 1} print n, $3, $5}' >> res.txt; done; done
 python3 - <<'PY'
