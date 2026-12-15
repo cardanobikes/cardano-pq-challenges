@@ -1,0 +1,1969 @@
+diff -ruN a/lanes.h b/lanes.h
+--- a/lanes.h	2026-12-15 12:06:39.806361339 -0600
++++ b/lanes.h	2026-12-15 12:06:39.807862891 -0600
+@@ -10,6 +10,11 @@
+ #endif
+   MLD_ALIGN uint64_t tape[PQ_TAPE_WORDS];
+ #if defined(PQV_NATIVE_X86_64)
++  /* Timing control: a junk fifth state for stream_coq. */
++  MLD_ALIGN uint64_t junk[2][25];
++  struct { uint64_t *src, *dst; const uint64_t *rc; } co;
++#endif
++#if defined(PQV_NATIVE_X86_64)
+   /* Separate the dot-product inputs by a non-page-sized stride. */
+   mld_polyvecl z;
+   MLD_ALIGN uint8_t hash[832];
+diff -ruN a/x86_64/orbit.inc b/x86_64/orbit.inc
+--- a/x86_64/orbit.inc	2026-12-15 12:06:39.806248936 -0600
++++ b/x86_64/orbit.inc	2026-12-15 12:06:39.809516843 -0600
+@@ -59,6 +59,160 @@
+   PQ_IOTA(0x1000000008000000ULL),
+   PQ_IOTA(0x8000000080008008ULL),
+ };
++#define PQ_IOTA(c) c,c,c,c
++MLD_ALIGN static const uint64_t pq_iota_q[6][180] = {
++  {PQ_IOTA(0x0000001000000000ULL),
++  PQ_IOTA(0x0000000000808200ULL),
++  PQ_IOTA(0x0808a80000000000ULL),
++  PQ_IOTA(0x0000800080008000ULL),
++  PQ_IOTA(0x08b0000000000008ULL),
++  PQ_IOTA(0x0080000001000000ULL),
++  PQ_IOTA(0x1800000008000808ULL),
++  PQ_IOTA(0x0000800980000000ULL),
++  PQ_IOTA(0x00000000000008a0ULL),
++  PQ_IOTA(0x0000880000000000ULL),
++  PQ_IOTA(0x0000080008009000ULL),
++  PQ_IOTA(0x000a000000008000ULL),
++  PQ_IOTA(0x0008000808b00000ULL),
++  PQ_IOTA(0x8b80000000000000ULL),
++  PQ_IOTA(0x0000080898000000ULL),
++  PQ_IOTA(0x8000000000008003ULL),
++  PQ_IOTA(0x0008002800000000ULL),
++  PQ_IOTA(0x0000000000008080ULL),
++  PQ_IOTA(0x0800a00000000000ULL),
++  PQ_IOTA(0x00008000000a8000ULL),
++  PQ_IOTA(0x0818000000080008ULL),
++  PQ_IOTA(0x0000008080800000ULL),
++  PQ_IOTA(0x1000000008000000ULL),
++  PQ_IOTA(0x8000000080008008ULL),
++  0x0000000000000001ULL, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x0000000000008082ULL, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x800000000000808aULL, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x8000000080008000ULL, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x000000000000808bULL, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x0000000080000001ULL, 0, 0, 0},
++  {PQ_IOTA(0x0000001000000000ULL),
++  PQ_IOTA(0x0000000000808200ULL),
++  PQ_IOTA(0x0808a80000000000ULL),
++  PQ_IOTA(0x0000800080008000ULL),
++  PQ_IOTA(0x08b0000000000008ULL),
++  PQ_IOTA(0x0080000001000000ULL),
++  PQ_IOTA(0x1800000008000808ULL),
++  PQ_IOTA(0x0000800980000000ULL),
++  PQ_IOTA(0x00000000000008a0ULL),
++  PQ_IOTA(0x0000880000000000ULL),
++  PQ_IOTA(0x0000080008009000ULL),
++  PQ_IOTA(0x000a000000008000ULL),
++  PQ_IOTA(0x0008000808b00000ULL),
++  PQ_IOTA(0x8b80000000000000ULL),
++  PQ_IOTA(0x0000080898000000ULL),
++  PQ_IOTA(0x8000000000008003ULL),
++  PQ_IOTA(0x0008002800000000ULL),
++  PQ_IOTA(0x0000000000008080ULL),
++  PQ_IOTA(0x0800a00000000000ULL),
++  PQ_IOTA(0x00008000000a8000ULL),
++  PQ_IOTA(0x0818000000080008ULL),
++  PQ_IOTA(0x0000008080800000ULL),
++  PQ_IOTA(0x1000000008000000ULL),
++  PQ_IOTA(0x8000000080008008ULL),
++  0x8000000080008081ULL, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x8000000000008009ULL, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x000000000000008aULL, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x0000000000000088ULL, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x0000000080008009ULL, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x000000008000000aULL, 0, 0, 0},
++  {PQ_IOTA(0x0000001000000000ULL),
++  PQ_IOTA(0x0000000000808200ULL),
++  PQ_IOTA(0x0808a80000000000ULL),
++  PQ_IOTA(0x0000800080008000ULL),
++  PQ_IOTA(0x08b0000000000008ULL),
++  PQ_IOTA(0x0080000001000000ULL),
++  PQ_IOTA(0x1800000008000808ULL),
++  PQ_IOTA(0x0000800980000000ULL),
++  PQ_IOTA(0x00000000000008a0ULL),
++  PQ_IOTA(0x0000880000000000ULL),
++  PQ_IOTA(0x0000080008009000ULL),
++  PQ_IOTA(0x000a000000008000ULL),
++  PQ_IOTA(0x0008000808b00000ULL),
++  PQ_IOTA(0x8b80000000000000ULL),
++  PQ_IOTA(0x0000080898000000ULL),
++  PQ_IOTA(0x8000000000008003ULL),
++  PQ_IOTA(0x0008002800000000ULL),
++  PQ_IOTA(0x0000000000008080ULL),
++  PQ_IOTA(0x0800a00000000000ULL),
++  PQ_IOTA(0x00008000000a8000ULL),
++  PQ_IOTA(0x0818000000080008ULL),
++  PQ_IOTA(0x0000008080800000ULL),
++  PQ_IOTA(0x1000000008000000ULL),
++  PQ_IOTA(0x8000000080008008ULL),
++  0x000000008000808bULL, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x800000000000008bULL, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x8000000000008089ULL, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x8000000000008003ULL, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x8000000000008002ULL, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x8000000000000080ULL, 0, 0, 0},
++  {PQ_IOTA(0x0000001000000000ULL),
++  PQ_IOTA(0x0000000000808200ULL),
++  PQ_IOTA(0x0808a80000000000ULL),
++  PQ_IOTA(0x0000800080008000ULL),
++  PQ_IOTA(0x08b0000000000008ULL),
++  PQ_IOTA(0x0080000001000000ULL),
++  PQ_IOTA(0x1800000008000808ULL),
++  PQ_IOTA(0x0000800980000000ULL),
++  PQ_IOTA(0x00000000000008a0ULL),
++  PQ_IOTA(0x0000880000000000ULL),
++  PQ_IOTA(0x0000080008009000ULL),
++  PQ_IOTA(0x000a000000008000ULL),
++  PQ_IOTA(0x0008000808b00000ULL),
++  PQ_IOTA(0x8b80000000000000ULL),
++  PQ_IOTA(0x0000080898000000ULL),
++  PQ_IOTA(0x8000000000008003ULL),
++  PQ_IOTA(0x0008002800000000ULL),
++  PQ_IOTA(0x0000000000008080ULL),
++  PQ_IOTA(0x0800a00000000000ULL),
++  PQ_IOTA(0x00008000000a8000ULL),
++  PQ_IOTA(0x0818000000080008ULL),
++  PQ_IOTA(0x0000008080800000ULL),
++  PQ_IOTA(0x1000000008000000ULL),
++  PQ_IOTA(0x8000000080008008ULL),
++  0x000000000000800aULL, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x800000008000000aULL, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x8000000080008081ULL, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x8000000000008080ULL, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x0000000080000001ULL, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x8000000080008008ULL, 0, 0, 0},
++  {PQ_IOTA(0x0000001000000000ULL),
++  PQ_IOTA(0x0000000000808200ULL),
++  PQ_IOTA(0x0808a80000000000ULL),
++  PQ_IOTA(0x0000800080008000ULL),
++  PQ_IOTA(0x08b0000000000008ULL),
++  PQ_IOTA(0x0080000001000000ULL),
++  PQ_IOTA(0x1800000008000808ULL),
++  PQ_IOTA(0x0000800980000000ULL),
++  PQ_IOTA(0x00000000000008a0ULL),
++  PQ_IOTA(0x0000880000000000ULL),
++  PQ_IOTA(0x0000080008009000ULL),
++  PQ_IOTA(0x000a000000008000ULL),
++  PQ_IOTA(0x0008000808b00000ULL),
++  PQ_IOTA(0x8b80000000000000ULL),
++  PQ_IOTA(0x0000080898000000ULL),
++  PQ_IOTA(0x8000000000008003ULL),
++  PQ_IOTA(0x0008002800000000ULL),
++  PQ_IOTA(0x0000000000008080ULL),
++  PQ_IOTA(0x0800a00000000000ULL),
++  PQ_IOTA(0x00008000000a8000ULL),
++  PQ_IOTA(0x0818000000080008ULL),
++  PQ_IOTA(0x0000008080800000ULL),
++  PQ_IOTA(0x1000000008000000ULL),
++  PQ_IOTA(0x8000000080008008ULL),
++  0x0000000000000001ULL, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x0000000000008082ULL, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x800000000000808aULL, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x8000000080008000ULL, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x000000000000808bULL, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x0000000080000001ULL, 0, 0, 0},
++  {PQ_IOTA(0x0000001000000000ULL),
++  PQ_IOTA(0x0000000000808200ULL),
++  PQ_IOTA(0x0808a80000000000ULL),
++  PQ_IOTA(0x0000800080008000ULL),
++  PQ_IOTA(0x08b0000000000008ULL),
++  PQ_IOTA(0x0080000001000000ULL),
++  PQ_IOTA(0x1800000008000808ULL),
++  PQ_IOTA(0x0000800980000000ULL),
++  PQ_IOTA(0x00000000000008a0ULL),
++  PQ_IOTA(0x0000880000000000ULL),
++  PQ_IOTA(0x0000080008009000ULL),
++  PQ_IOTA(0x000a000000008000ULL),
++  PQ_IOTA(0x0008000808b00000ULL),
++  PQ_IOTA(0x8b80000000000000ULL),
++  PQ_IOTA(0x0000080898000000ULL),
++  PQ_IOTA(0x8000000000008003ULL),
++  PQ_IOTA(0x0008002800000000ULL),
++  PQ_IOTA(0x0000000000008080ULL),
++  PQ_IOTA(0x0800a00000000000ULL),
++  PQ_IOTA(0x00008000000a8000ULL),
++  PQ_IOTA(0x0818000000080008ULL),
++  PQ_IOTA(0x0000008080800000ULL),
++  PQ_IOTA(0x1000000008000000ULL),
++  PQ_IOTA(0x8000000080008008ULL),
++  0x8000000080008081ULL, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x8000000000008009ULL, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x000000000000008aULL, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x0000000000000088ULL, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x0000000080008009ULL, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x000000008000000aULL, 0, 0, 0}
++};
++#undef PQ_IOTA
+ #undef PQ_IOTA
+ MLD_ALIGN static const uint64_t pq_rotations[24] = {
+   0x0605040302010007ULL, 0x0e0d0c0b0a09080fULL, 0x0605040302010007ULL, 0x0e0d0c0b0a09080fULL,
+@@ -74,11 +228,19 @@
+     const uint64_t *masks, uint64_t *tape,
+     const uint16_t *offsets, const uint8_t *block);
+ 
++MLD_SYSV_ABI
++void MLD_NAMESPACE(stream_coq)(uint64_t *a, const uint64_t *rc,
++    const uint64_t *masks, uint64_t *tape,
++    const uint16_t *offsets, const uint8_t *block, void *co);
++
++/* Timing control: every four-state call also runs a junk fifth state. */
+ static MLD_INLINE void pq_step(pq_workspace *w, unsigned tick,
+                                const uint8_t *block)
+ {
+-  MLD_NAMESPACE(stream_avx2)(w->lanes,pq_iota,pq_rotations,w->tape,
+-                              pq_dest[tick],block);
++  w->co.src = w->junk[0];
++  w->co.dst = w->junk[1];
++  MLD_NAMESPACE(stream_coq)(w->lanes,pq_iota_q[0],pq_rotations,w->tape,
++                             pq_dest[tick],block,&w->co);
+ }
+ 
+ static MLD_NOINLINE void pq_move(uint64_t *s, const uint64_t *x)
+diff -ruN a/x86_64/stream_coq.S b/x86_64/stream_coq.S
+--- a/x86_64/stream_coq.S	1969-12-31 18:00:00.000000000 -0600
++++ b/x86_64/stream_coq.S	2026-12-15 12:06:39.809765023 -0600
+@@ -0,0 +1,1764 @@
++/* SPDX-License-Identifier: Apache-2.0 OR ISC OR MIT */
++/* stream_coq: stream_avx2 (ramosn-mldsa44-paired, after lisicky-crest) with
++ * half a scalar Keccak-f1600 round of a fifth state interleaved into each
++ * Lcq_first round (loop unrolled by two), so each four-state permutation
++ * also advances the fifth state by six rounds (generated by mkcoq.py,
++ * cardanobikes). The vector
++ * unit and the scalar integer units work at once. The seventh argument
++ * points to {uint64_t *src, uint64_t *dst, const uint64_t *rc}: the scalar
++ * round reads src, writes dst, swaps them and XORs *rc++ into lane zero.
++ * Callee-saved rbx, rbp and r12-r15 are preserved. */
++#include "backend.h"
++
++#if defined(MLD_SYS_X86_64_AVX2) && \
++    defined(MLD_FIPS202_X86_64_NEED_X4_AVX2) && \
++    !defined(MLD_CONFIG_MULTILEVEL_NO_SHARED)
++.text
++.balign 4
++.global MLD_ASM_NAMESPACE(stream_coq)
++MLD_ASM_FN_SYMBOL(stream_coq)
++
++        .cfi_startproc
++        pushq %rbx
++        .cfi_adjust_cfa_offset 8
++        pushq %rbp
++        .cfi_adjust_cfa_offset 8
++        pushq %r12
++        .cfi_adjust_cfa_offset 8
++        pushq %r13
++        .cfi_adjust_cfa_offset 8
++        pushq %r14
++        .cfi_adjust_cfa_offset 8
++        pushq %r15
++        .cfi_adjust_cfa_offset 8
++        movq %rsp, %r11
++        .cfi_def_cfa_register %r11
++        andq $-0x20, %rsp
++        subq $768, %rsp
++        movq %rcx, 640(%rsp)
++        movq %r9, 656(%rsp)
++        movq %r11, 720(%rsp)
++        movq 56(%r11), %rax
++        movq %rax, 736(%rsp)
++        movq 0(%rax), %r14
++        movq 8(%rax), %r15
++        movq 16(%rax), %rax
++        movq %rax, 712(%rsp)
++        /* A VEX vmovq clears the other three lanes. Combine the
++         * rate update with the first theta parity accumulation.
++         * The pointer depends only on the fixed public schedule. */
++        testq %r9, %r9
++        je Lcq_squeeze
++        vmovq 0(%r9), %xmm0
++        vpxor 0(%rdi), %ymm0, %ymm5
++        vmovdqa %ymm5, 0(%rdi)
++        vmovq 8(%r9), %xmm1
++        vpxor 32(%rdi), %ymm1, %ymm6
++        vmovdqa %ymm6, 32(%rdi)
++        vmovq 16(%r9), %xmm2
++        vpxor 64(%rdi), %ymm2, %ymm7
++        vmovdqa %ymm7, 64(%rdi)
++        vmovq 24(%r9), %xmm3
++        vpxor 96(%rdi), %ymm3, %ymm8
++        vmovdqa %ymm8, 96(%rdi)
++        vmovq 32(%r9), %xmm4
++        vpxor 128(%rdi), %ymm4, %ymm9
++        vmovdqa %ymm9, 128(%rdi)
++        vmovq 40(%r9), %xmm0
++        vpxor 160(%rdi), %ymm0, %ymm0
++        vmovdqa %ymm0, 160(%rdi)
++        vpxor %ymm0, %ymm5, %ymm5
++        vmovq 48(%r9), %xmm1
++        vpxor 192(%rdi), %ymm1, %ymm1
++        vmovdqa %ymm1, 192(%rdi)
++        vpxor %ymm1, %ymm6, %ymm6
++        vmovq 56(%r9), %xmm2
++        vpxor 224(%rdi), %ymm2, %ymm2
++        vmovdqa %ymm2, 224(%rdi)
++        vpxor %ymm2, %ymm7, %ymm7
++        vmovq 64(%r9), %xmm3
++        vpxor 256(%rdi), %ymm3, %ymm3
++        vmovdqa %ymm3, 256(%rdi)
++        vpxor %ymm3, %ymm8, %ymm8
++        vmovq 72(%r9), %xmm4
++        vpxor 288(%rdi), %ymm4, %ymm4
++        vmovdqa %ymm4, 288(%rdi)
++        vpxor %ymm4, %ymm9, %ymm9
++        /* Words 10..12 stay in registers until the first rho. */
++        vmovq 80(%r9), %xmm0
++        vpxor 320(%rdi), %ymm0, %ymm11
++        vpxor %ymm11, %ymm5, %ymm5
++        vmovq 88(%r9), %xmm1
++        vpxor 352(%rdi), %ymm1, %ymm12
++        vpxor %ymm12, %ymm6, %ymm6
++        vmovq 96(%r9), %xmm2
++        vpxor 384(%rdi), %ymm2, %ymm10
++        vpxor %ymm10, %ymm7, %ymm7
++        vmovq 104(%r9), %xmm3
++        vpxor 416(%rdi), %ymm3, %ymm3
++        vmovdqa %ymm3, 416(%rdi)
++        vpxor %ymm3, %ymm8, %ymm8
++        vmovq 112(%r9), %xmm4
++        vpxor 448(%rdi), %ymm4, %ymm4
++        vmovdqa %ymm4, 448(%rdi)
++        vpxor %ymm4, %ymm9, %ymm9
++        vmovq 120(%r9), %xmm0
++        vpxor 480(%rdi), %ymm0, %ymm0
++        vmovdqa %ymm0, 480(%rdi)
++        vpxor %ymm0, %ymm5, %ymm5
++        vmovq 128(%r9), %xmm1
++        vpxor 512(%rdi), %ymm1, %ymm1
++        vmovdqa %ymm1, 512(%rdi)
++        vpxor %ymm1, %ymm6, %ymm6
++        jmp Lcq_shared
++Lcq_squeeze:
++        vmovdqa 0(%rdi), %ymm5
++        vmovdqa 32(%rdi), %ymm6
++        vmovdqa 64(%rdi), %ymm7
++        vmovdqa 96(%rdi), %ymm8
++        vmovdqa 128(%rdi), %ymm9
++        vpxor 160(%rdi), %ymm5, %ymm5
++        vpxor 192(%rdi), %ymm6, %ymm6
++        vpxor 224(%rdi), %ymm7, %ymm7
++        vpxor 256(%rdi), %ymm8, %ymm8
++        vpxor 288(%rdi), %ymm9, %ymm9
++        vmovdqa 320(%rdi), %ymm11
++        vpxor %ymm11, %ymm5, %ymm5
++        vmovdqa 352(%rdi), %ymm12
++        vpxor %ymm12, %ymm6, %ymm6
++        vmovdqa 384(%rdi), %ymm10
++        vpxor %ymm10, %ymm7, %ymm7
++        vpxor 416(%rdi), %ymm8, %ymm8
++        vpxor 448(%rdi), %ymm9, %ymm9
++        vpxor 480(%rdi), %ymm5, %ymm5
++        vpxor 512(%rdi), %ymm6, %ymm6
++Lcq_shared:
++        vpxor 544(%rdi), %ymm7, %ymm7
++        vpxor 576(%rdi), %ymm8, %ymm8
++        vpxor 608(%rdi), %ymm9, %ymm9
++        vpxor 640(%rdi), %ymm5, %ymm5
++        vpxor 672(%rdi), %ymm6, %ymm6
++        vmovdqa 704(%rdi), %ymm14
++        vpxor %ymm14, %ymm7, %ymm7
++        vmovdqa 736(%rdi), %ymm15
++        vpxor %ymm15, %ymm8, %ymm8
++        vmovdqa 768(%rdi), %ymm13
++        vpxor %ymm13, %ymm9, %ymm9
++        /* Rho has a 36-bit bias for 23 rounds. Each pair runs
++         * from the state into a dense 19-vector scratch bank and
++         * back. The six carried words never leave the registers.
++         * Save the tape base above the bank until the last round. */
++        leaq 704(%rsi), %r10
++        movq %rcx, 608(%rsp)
++        leaq 576(%rdi), %rcx
++        leaq 256(%rsp), %rax
++        leaq 512(%rsp), %r9
++        addq $128, %rdi
++        movq %r8, 728(%rsp)
++        jmp Lcq_first
++Lcq_second:
++        vpsrlq $63, %ymm6, %ymm4
++        vpaddq %ymm6, %ymm6, %ymm0
++        vpaddq %ymm8, %ymm8, %ymm2
++        vpaddq %ymm7, %ymm7, %ymm1
++        vpaddq %ymm9, %ymm9, %ymm3
++        vpor %ymm4, %ymm0, %ymm0
++        vpsrlq $63, %ymm7, %ymm4
++        vpor %ymm4, %ymm1, %ymm1
++        vpsrlq $63, %ymm8, %ymm4
++        vpxor %ymm5, %ymm1, %ymm1
++        vpxor %ymm0, %ymm9, %ymm0
++        vpor %ymm4, %ymm2, %ymm2
++        vpsrlq $63, %ymm9, %ymm4
++        vpor %ymm4, %ymm3, %ymm3
++        vpsrlq $63, %ymm5, %ymm4
++        vpaddq %ymm5, %ymm5, %ymm5
++        vpxor %ymm6, %ymm2, %ymm2
++        vpor %ymm4, %ymm5, %ymm4
++        vpxor %ymm4, %ymm8, %ymm4
++        vpxor %ymm7, %ymm3, %ymm3
++        vpxor %ymm2, %ymm10, %ymm7
++        vpxor 0(%rsp), %ymm0, %ymm10
++        vpxor -32(%r9), %ymm3, %ymm8
++        vpxor %ymm4, %ymm13, %ymm9
++        vpxor -64(%rax), %ymm1, %ymm13
++        vpsrlq $28, %ymm10, %ymm5
++        vpsllq $36, %ymm10, %ymm10
++        vpshufb 32(%rdx), %ymm13, %ymm13
++        vpxor 32(%rax), %ymm4, %ymm6
++        vpor %ymm5, %ymm10, %ymm10
++        vpsrlq $49, %ymm7, %ymm5
++        vpsllq $15, %ymm7, %ymm7
++        vpor %ymm5, %ymm7, %ymm7
++        vpsrlq $7, %ymm8, %ymm5
++        vpsllq $57, %ymm8, %ymm8
++        vpor %ymm5, %ymm8, %ymm8
++        vpsrlq $14, %ymm9, %ymm5
++        vpsllq $50, %ymm9, %ymm9
++        vpor %ymm5, %ymm9, %ymm9
++        vpandn %ymm7, %ymm13, %ymm5
++        vpshufb 96(%rdx), %ymm6, %ymm6
++        vpxor %ymm5, %ymm10, %ymm5
++        vpxor 32(%rsi), %ymm5, %ymm5
++        vpxor %ymm1, %ymm12, %ymm12
++        vmovdqa %ymm5, -128(%rdi)
++        vpandn %ymm8, %ymm7, %ymm5
++        vpxor %ymm5, %ymm13, %ymm5
++        vmovdqa %ymm5, -96(%rdi)
++        vpandn %ymm9, %ymm8, %ymm5
++        vpxor %ymm7, %ymm5, %ymm7
++        vpandn %ymm10, %ymm9, %ymm5
++        vpxor %ymm5, %ymm8, %ymm8
++        vpandn %ymm13, %ymm10, %ymm5
++        vpxor %ymm0, %ymm11, %ymm10
++        vpxor -96(%r9), %ymm1, %ymm11
++        vpxor %ymm5, %ymm9, %ymm9
++        vpxor 96(%rsp), %ymm3, %ymm5
++        vpxor %ymm2, %ymm14, %ymm13
++        vmovdqa %ymm8, -32(%rdi)
++        vmovdqa %ymm9, 0(%rdi)
++        vpsrlq $47, %ymm11, %ymm14
++        vpsllq $17, %ymm11, %ymm11
++        vmovdqa %ymm7, -64(%rdi)
++        vpor %ymm14, %ymm11, %ymm11
++        vpsrlq $31, %ymm13, %ymm14
++        vpsllq $33, %ymm13, %ymm13
++        vpor %ymm14, %ymm13, %ymm13
++        vpsrlq $25, %ymm10, %ymm14
++        vpsllq $39, %ymm10, %ymm10
++        vpor %ymm14, %ymm10, %ymm10
++        vpandn %ymm5, %ymm13, %ymm14
++        vpxor %ymm11, %ymm14, %ymm14
++        vmovdqa %ymm14, 128(%rdi)
++        vpxor %ymm14, %ymm8, %ymm8
++        vpandn %ymm6, %ymm5, %ymm14
++        vpxor %ymm13, %ymm14, %ymm14
++        vmovdqa %ymm14, 160(%rdi)
++        vpxor %ymm14, %ymm9, %ymm9
++        vpandn %ymm10, %ymm6, %ymm14
++        vpxor %ymm5, %ymm14, %ymm5
++        vpandn %ymm11, %ymm10, %ymm14
++        vpxor %ymm6, %ymm14, %ymm6
++        vpandn %ymm13, %ymm11, %ymm14
++        vpxor -64(%r9), %ymm2, %ymm13
++        vpxor -96(%rax), %ymm0, %ymm11
++        vpxor %ymm10, %ymm14, %ymm14
++        vpxor -128(%rax), %ymm4, %ymm10
++        vmovdqa %ymm14, 96(%rdi)
++        vpxor %ymm7, %ymm14, %ymm7
++        vpxor %ymm3, %ymm15, %ymm14
++        vpshufb 0(%rdx), %ymm11, %ymm11
++        vpsrlq $18, %ymm12, %ymm15
++        vpsllq $46, %ymm12, %ymm12
++        vmovdqa %ymm6, 64(%rdi)
++        vpor %ymm15, %ymm12, %ymm12
++        vpsrlq $13, %ymm13, %ymm15
++        vpsllq $51, %ymm13, %ymm13
++        vpor %ymm15, %ymm13, %ymm13
++        vpsrlq $36, %ymm14, %ymm15
++        vmovdqa %ymm5, 32(%rdi)
++        vpsllq $28, %ymm14, %ymm14
++        vpor %ymm15, %ymm14, %ymm14
++        vpsrlq $1, %ymm10, %ymm15
++        vpsllq $63, %ymm10, %ymm10
++        vpor %ymm15, %ymm10, %ymm10
++        vpandn %ymm13, %ymm12, %ymm15
++        vpxor %ymm11, %ymm15, %ymm15
++        vmovdqa %ymm15, -64(%rcx)
++        vpxor %ymm6, %ymm15, %ymm6
++        vpandn %ymm14, %ymm13, %ymm15
++        vpxor %ymm12, %ymm15, %ymm15
++        vmovdqa %ymm15, -32(%rcx)
++        vpxor %ymm7, %ymm15, %ymm7
++        vpandn %ymm10, %ymm14, %ymm15
++        vpxor %ymm13, %ymm15, %ymm15
++        vpxor 0(%r9), %ymm4, %ymm13
++        vmovdqa %ymm15, 0(%rcx)
++        vpxor %ymm15, %ymm8, %ymm8
++        vpandn %ymm11, %ymm10, %ymm15
++        vpxor %ymm14, %ymm15, %ymm15
++        vpxor 32(%r9), %ymm0, %ymm14
++        vmovdqa %ymm15, 32(%rcx)
++        vpxor %ymm15, %ymm9, %ymm9
++        vpandn %ymm12, %ymm11, %ymm15
++        vpxor -32(%rax), %ymm2, %ymm12
++        vpxor 32(%rsp), %ymm1, %ymm11
++        vpxor 96(%rax), %ymm4, %ymm4
++        vpxor 64(%r9), %ymm1, %ymm1
++        vpxor -96(%rdi), %ymm6, %ymm6
++        vpxor %ymm10, %ymm15, %ymm15
++        vpxor 64(%rax), %ymm3, %ymm10
++        vmovdqa %ymm15, -96(%rcx)
++        vpxor %ymm5, %ymm15, %ymm5
++        vpsrlq $20, %ymm13, %ymm15
++        vpsllq $44, %ymm13, %ymm13
++        vpxor 0(%rax), %ymm3, %ymm3
++        vpxor 64(%rsp), %ymm2, %ymm2
++        vpxor -128(%r9), %ymm0, %ymm0
++        vpor %ymm15, %ymm13, %ymm13
++        vpsrlq $10, %ymm14, %ymm15
++        vpsllq $54, %ymm14, %ymm14
++        vpor %ymm15, %ymm14, %ymm14
++        vpsrlq $27, %ymm11, %ymm15
++        vpsllq $37, %ymm11, %ymm11
++        vpor %ymm15, %ymm11, %ymm11
++        vpsrlq $22, %ymm12, %ymm15
++        vpsllq $42, %ymm12, %ymm12
++        vpxor -128(%rdi), %ymm5, %ymm5
++        vpor %ymm15, %ymm12, %ymm12
++        vpsrlq $3, %ymm10, %ymm15
++        vpsllq $61, %ymm10, %ymm10
++        vpor %ymm15, %ymm10, %ymm10
++        vpandn %ymm11, %ymm14, %ymm15
++        vpxor %ymm13, %ymm15, %ymm15
++        vmovdqa %ymm15, 288(%rdi)
++        vpxor %ymm15, %ymm8, %ymm8
++        vpandn %ymm12, %ymm11, %ymm15
++        vpxor %ymm14, %ymm15, %ymm15
++        vmovdqa %ymm15, -128(%rcx)
++        vpxor %ymm15, %ymm9, %ymm9
++        vpandn %ymm10, %ymm12, %ymm15
++        vpxor %ymm11, %ymm15, %ymm11
++        vpandn %ymm13, %ymm10, %ymm15
++        vpxor %ymm12, %ymm15, %ymm12
++        vpandn %ymm14, %ymm13, %ymm15
++        vpxor %ymm10, %ymm15, %ymm10
++        vpsrlq $26, %ymm1, %ymm15
++        vpsllq $38, %ymm1, %ymm1
++        vpor %ymm1, %ymm15, %ymm1
++        vpsrlq $30, %ymm2, %ymm15
++        vpsllq $34, %ymm2, %ymm2
++        vpor %ymm2, %ymm15, %ymm2
++        vpsrlq $37, %ymm3, %ymm15
++        vpsllq $27, %ymm3, %ymm3
++        vpxor %ymm5, %ymm11, %ymm5
++        vpxor %ymm6, %ymm12, %ymm6
++        vpor %ymm3, %ymm15, %ymm3
++        vpsrlq $53, %ymm4, %ymm15
++        vpsllq $11, %ymm4, %ymm4
++        vpxor %ymm7, %ymm10, %ymm7
++        vpor %ymm4, %ymm15, %ymm4
++        vpsrlq $51, %ymm0, %ymm15
++        vpsllq $13, %ymm0, %ymm0
++        vpor %ymm0, %ymm15, %ymm0
++        vpandn %ymm3, %ymm2, %ymm15
++        vpxor %ymm1, %ymm15, %ymm13
++        vpandn %ymm4, %ymm3, %ymm15
++        vpxor %ymm2, %ymm15, %ymm15
++        vmovdqa %ymm15, 64(%rcx)
++        vpxor %ymm5, %ymm15, %ymm5
++        vpandn %ymm0, %ymm4, %ymm15
++        vpxor %ymm13, %ymm9, %ymm9
++        vpxor %ymm3, %ymm15, %ymm15
++        vmovdqa %ymm15, 96(%rcx)
++        vpxor %ymm6, %ymm15, %ymm6
++        vpandn %ymm1, %ymm0, %ymm15
++        vpxor %ymm4, %ymm15, %ymm14
++        vpandn %ymm2, %ymm1, %ymm15
++        vpxor %ymm0, %ymm15, %ymm15
++        vpxor %ymm7, %ymm14, %ymm7
++        vpxor %ymm15, %ymm8, %ymm8
++        addq $64, %rsi
++Lcq_first:
++        vpsrlq $63, %ymm6, %ymm4
++        vpaddq %ymm6, %ymm6, %ymm0
++        vpaddq %ymm8, %ymm8, %ymm2
++        movq 0(%r14), %rbx
++        vpaddq %ymm7, %ymm7, %ymm1
++        vpaddq %ymm9, %ymm9, %ymm3
++        xorq 40(%r14), %rbx
++        vpor %ymm4, %ymm0, %ymm0
++        vpsrlq $63, %ymm7, %ymm4
++        xorq 80(%r14), %rbx
++        vpor %ymm4, %ymm1, %ymm1
++        vpsrlq $63, %ymm8, %ymm4
++        xorq 120(%r14), %rbx
++        vpxor %ymm5, %ymm1, %ymm1
++        vpxor %ymm0, %ymm9, %ymm0
++        xorq 160(%r14), %rbx
++        vpor %ymm4, %ymm2, %ymm2
++        vpsrlq $63, %ymm9, %ymm4
++        movq 8(%r14), %rbp
++        vpor %ymm4, %ymm3, %ymm3
++        vpsrlq $63, %ymm5, %ymm4
++        xorq 48(%r14), %rbp
++        vpaddq %ymm5, %ymm5, %ymm5
++        vpxor %ymm6, %ymm2, %ymm2
++        xorq 88(%r14), %rbp
++        vpor %ymm4, %ymm5, %ymm4
++        vpxor %ymm4, %ymm8, %ymm4
++        xorq 128(%r14), %rbp
++        vpxor %ymm7, %ymm3, %ymm3
++        vpxor %ymm2, %ymm10, %ymm7
++        xorq 168(%r14), %rbp
++        vpxor -128(%rdi), %ymm0, %ymm10
++        vpxor 0(%rcx), %ymm3, %ymm8
++        movq 16(%r14), %r12
++        vpxor %ymm4, %ymm13, %ymm9
++        vpxor 64(%rdi), %ymm1, %ymm13
++        xorq 56(%r14), %r12
++        vpsrlq $28, %ymm10, %ymm5
++        vpsllq $36, %ymm10, %ymm10
++        xorq 96(%r14), %r12
++        vpshufb 32(%rdx), %ymm13, %ymm13
++        vpxor 160(%rdi), %ymm4, %ymm6
++        xorq 136(%r14), %r12
++        vpor %ymm5, %ymm10, %ymm10
++        vpsrlq $49, %ymm7, %ymm5
++        xorq 176(%r14), %r12
++        vpsllq $15, %ymm7, %ymm7
++        vpor %ymm5, %ymm7, %ymm7
++        movq 24(%r14), %r13
++        vpsrlq $7, %ymm8, %ymm5
++        vpsllq $57, %ymm8, %ymm8
++        xorq 64(%r14), %r13
++        vpor %ymm5, %ymm8, %ymm8
++        vpsrlq $14, %ymm9, %ymm5
++        xorq 104(%r14), %r13
++        vpsllq $50, %ymm9, %ymm9
++        vpor %ymm5, %ymm9, %ymm9
++        xorq 144(%r14), %r13
++        vpandn %ymm7, %ymm13, %ymm5
++        vpshufb 96(%rdx), %ymm6, %ymm6
++        xorq 184(%r14), %r13
++        vpxor %ymm5, %ymm10, %ymm5
++        vpxor 0(%rsi), %ymm5, %ymm5
++        movq 32(%r14), %r8
++        vpxor %ymm1, %ymm12, %ymm12
++        vmovdqa %ymm5, 0(%rsp)
++        xorq 72(%r14), %r8
++        vpandn %ymm8, %ymm7, %ymm5
++        vpxor %ymm5, %ymm13, %ymm5
++        xorq 112(%r14), %r8
++        vmovdqa %ymm5, 32(%rsp)
++        vpandn %ymm9, %ymm8, %ymm5
++        xorq 152(%r14), %r8
++        vpxor %ymm7, %ymm5, %ymm7
++        vpandn %ymm10, %ymm9, %ymm5
++        xorq 192(%r14), %r8
++        vpxor %ymm5, %ymm8, %ymm8
++        vpandn %ymm13, %ymm10, %ymm5
++        rorxq $63, %rbp, %r11
++        vpxor %ymm0, %ymm11, %ymm10
++        vpxor -64(%rcx), %ymm1, %ymm11
++        xorq %r8, %r11
++        vpxor %ymm5, %ymm9, %ymm9
++        vpxor -32(%rdi), %ymm3, %ymm5
++        movq %r11, 672(%rsp)
++        vpxor %ymm2, %ymm14, %ymm13
++        vmovdqa %ymm8, 96(%rsp)
++        rorxq $63, %r12, %r11
++        vmovdqa %ymm9, -128(%rax)
++        vpsrlq $47, %ymm11, %ymm14
++        xorq %rbx, %r11
++        vpsllq $17, %ymm11, %ymm11
++        vmovdqa %ymm7, 64(%rsp)
++        movq %r11, 680(%rsp)
++        vpor %ymm14, %ymm11, %ymm11
++        vpsrlq $31, %ymm13, %ymm14
++        rorxq $63, %r13, %r11
++        vpsllq $33, %ymm13, %ymm13
++        vpor %ymm14, %ymm13, %ymm13
++        xorq %rbp, %r11
++        vpsrlq $25, %ymm10, %ymm14
++        vpsllq $39, %ymm10, %ymm10
++        movq %r11, 688(%rsp)
++        vpor %ymm14, %ymm10, %ymm10
++        vpandn %ymm5, %ymm13, %ymm14
++        rorxq $63, %r8, %r11
++        vpxor %ymm11, %ymm14, %ymm14
++        vmovdqa %ymm14, 0(%rax)
++        xorq %r12, %r11
++        vpxor %ymm14, %ymm8, %ymm8
++        vpandn %ymm6, %ymm5, %ymm14
++        movq %r11, 696(%rsp)
++        vpxor %ymm13, %ymm14, %ymm14
++        vmovdqa %ymm14, 32(%rax)
++        rorxq $63, %rbx, %r11
++        vpxor %ymm14, %ymm9, %ymm9
++        vpandn %ymm10, %ymm6, %ymm14
++        xorq %r13, %r11
++        vpxor %ymm5, %ymm14, %ymm5
++        vpandn %ymm11, %ymm10, %ymm14
++        movq %r11, 704(%rsp)
++        vpxor %ymm6, %ymm14, %ymm6
++        vpandn %ymm13, %ymm11, %ymm14
++        movq 0(%r14), %rbx
++        vpxor -32(%rcx), %ymm2, %ymm13
++        vpxor 32(%rdi), %ymm0, %ymm11
++        xorq 672(%rsp), %rbx
++        vpxor %ymm10, %ymm14, %ymm14
++        vpxor 0(%rdi), %ymm4, %ymm10
++        movq 48(%r14), %rbp
++        vmovdqa %ymm14, -32(%rax)
++        vpxor %ymm7, %ymm14, %ymm7
++        xorq 680(%rsp), %rbp
++        vpxor %ymm3, %ymm15, %ymm14
++        vpshufb 0(%rdx), %ymm11, %ymm11
++        rorxq $20, %rbp, %rbp
++        vpsrlq $18, %ymm12, %ymm15
++        vpsllq $46, %ymm12, %ymm12
++        movq 96(%r14), %r12
++        vmovdqa %ymm6, -64(%rax)
++        vpor %ymm15, %ymm12, %ymm12
++        xorq 688(%rsp), %r12
++        vpsrlq $13, %ymm13, %ymm15
++        vpsllq $51, %ymm13, %ymm13
++        rorxq $21, %r12, %r12
++        vpor %ymm15, %ymm13, %ymm13
++        vpsrlq $36, %ymm14, %ymm15
++        movq 144(%r14), %r13
++        vmovdqa %ymm5, -96(%rax)
++        vpsllq $28, %ymm14, %ymm14
++        xorq 696(%rsp), %r13
++        vpor %ymm15, %ymm14, %ymm14
++        vpsrlq $1, %ymm10, %ymm15
++        rorxq $43, %r13, %r13
++        vpsllq $63, %ymm10, %ymm10
++        vpor %ymm15, %ymm10, %ymm10
++        movq 192(%r14), %r8
++        vpandn %ymm13, %ymm12, %ymm15
++        vpxor %ymm11, %ymm15, %ymm15
++        xorq 704(%rsp), %r8
++        vmovdqa %ymm15, -96(%r9)
++        vpxor %ymm6, %ymm15, %ymm6
++        rorxq $50, %r8, %r8
++        vpandn %ymm14, %ymm13, %ymm15
++        vpxor %ymm12, %ymm15, %ymm15
++        andnq %r13, %r12, %r11
++        vmovdqa %ymm15, -64(%r9)
++        vpxor %ymm7, %ymm15, %ymm7
++        xorq %rbp, %r11
++        vpandn %ymm10, %ymm14, %ymm15
++        vpxor %ymm13, %ymm15, %ymm15
++        movq %r11, 8(%r15)
++        vpxor 32(%rcx), %ymm4, %ymm13
++        vmovdqa %ymm15, -32(%r9)
++        andnq %r8, %r13, %r11
++        vpxor %ymm15, %ymm8, %ymm8
++        vpandn %ymm11, %ymm10, %ymm15
++        xorq %r12, %r11
++        vpxor %ymm14, %ymm15, %ymm15
++        vpxor 64(%rcx), %ymm0, %ymm14
++        movq %r11, 16(%r15)
++        vmovdqa %ymm15, 0(%r9)
++        vpxor %ymm15, %ymm9, %ymm9
++        andnq %rbx, %r8, %r11
++        vpandn %ymm12, %ymm11, %ymm15
++        vpxor 96(%rdi), %ymm2, %ymm12
++        xorq %r13, %r11
++        vpxor -96(%rdi), %ymm1, %ymm11
++        vpxor -128(%rcx), %ymm4, %ymm4
++        movq %r11, 24(%r15)
++        vpxor 96(%rcx), %ymm1, %ymm1
++        vpxor 32(%rsp), %ymm6, %ymm6
++        andnq %rbp, %rbx, %r11
++        vpxor %ymm10, %ymm15, %ymm15
++        vpxor 288(%rdi), %ymm3, %ymm10
++        xorq %r8, %r11
++        vmovdqa %ymm15, -128(%r9)
++        vpxor %ymm5, %ymm15, %ymm5
++        movq %r11, 32(%r15)
++        vpsrlq $20, %ymm13, %ymm15
++        vpsllq $44, %ymm13, %ymm13
++        andnq %r12, %rbp, %r11
++        vpxor 128(%rdi), %ymm3, %ymm3
++        vpxor -64(%rdi), %ymm2, %ymm2
++        xorq %rbx, %r11
++        vpxor -96(%rcx), %ymm0, %ymm0
++        vpor %ymm15, %ymm13, %ymm13
++        xorq 768(%rsi), %r11
++        vpsrlq $10, %ymm14, %ymm15
++        vpsllq $54, %ymm14, %ymm14
++        movq %r11, 0(%r15)
++        vpor %ymm15, %ymm14, %ymm14
++        vpsrlq $27, %ymm11, %ymm15
++        movq 24(%r14), %rbx
++        vpsllq $37, %ymm11, %ymm11
++        vpor %ymm15, %ymm11, %ymm11
++        xorq 696(%rsp), %rbx
++        vpsrlq $22, %ymm12, %ymm15
++        vpsllq $42, %ymm12, %ymm12
++        rorxq $36, %rbx, %rbx
++        vpxor 0(%rsp), %ymm5, %ymm5
++        vpor %ymm15, %ymm12, %ymm12
++        movq 72(%r14), %rbp
++        vpsrlq $3, %ymm10, %ymm15
++        vpsllq $61, %ymm10, %ymm10
++        xorq 704(%rsp), %rbp
++        vpor %ymm15, %ymm10, %ymm10
++        vpandn %ymm11, %ymm14, %ymm15
++        rorxq $44, %rbp, %rbp
++        vpxor %ymm13, %ymm15, %ymm15
++        vmovdqa %ymm15, 64(%rax)
++        movq 80(%r14), %r12
++        vpxor %ymm15, %ymm8, %ymm8
++        vpandn %ymm12, %ymm11, %ymm15
++        xorq 672(%rsp), %r12
++        vpxor %ymm14, %ymm15, %ymm15
++        vmovdqa %ymm15, 96(%rax)
++        rorxq $61, %r12, %r12
++        vpxor %ymm15, %ymm9, %ymm9
++        vpandn %ymm10, %ymm12, %ymm15
++        movq 128(%r14), %r13
++        vpxor %ymm11, %ymm15, %ymm11
++        vpandn %ymm13, %ymm10, %ymm15
++        xorq 680(%rsp), %r13
++        vpxor %ymm12, %ymm15, %ymm12
++        vpandn %ymm14, %ymm13, %ymm15
++        rorxq $19, %r13, %r13
++        vpxor %ymm10, %ymm15, %ymm10
++        vpsrlq $26, %ymm1, %ymm15
++        movq 176(%r14), %r8
++        vpsllq $38, %ymm1, %ymm1
++        vpor %ymm1, %ymm15, %ymm1
++        xorq 688(%rsp), %r8
++        vpsrlq $30, %ymm2, %ymm15
++        vpsllq $34, %ymm2, %ymm2
++        rorxq $3, %r8, %r8
++        vpor %ymm2, %ymm15, %ymm2
++        vpsrlq $37, %ymm3, %ymm15
++        andnq %r12, %rbp, %r11
++        vpsllq $27, %ymm3, %ymm3
++        vpxor %ymm5, %ymm11, %ymm5
++        xorq %rbx, %r11
++        vpxor %ymm6, %ymm12, %ymm6
++        vpor %ymm3, %ymm15, %ymm3
++        movq %r11, 40(%r15)
++        vpsrlq $53, %ymm4, %ymm15
++        vpsllq $11, %ymm4, %ymm4
++        andnq %r13, %r12, %r11
++        vpxor %ymm7, %ymm10, %ymm7
++        vpor %ymm4, %ymm15, %ymm4
++        xorq %rbp, %r11
++        vpsrlq $51, %ymm0, %ymm15
++        vpsllq $13, %ymm0, %ymm0
++        movq %r11, 48(%r15)
++        vpor %ymm0, %ymm15, %ymm0
++        vpandn %ymm3, %ymm2, %ymm15
++        andnq %r8, %r13, %r11
++        vpxor %ymm1, %ymm15, %ymm13
++        vpandn %ymm4, %ymm3, %ymm15
++        xorq %r12, %r11
++        vpxor %ymm2, %ymm15, %ymm15
++        vmovdqa %ymm15, 32(%r9)
++        movq %r11, 56(%r15)
++        vpxor %ymm5, %ymm15, %ymm5
++        vpandn %ymm0, %ymm4, %ymm15
++        andnq %rbx, %r8, %r11
++        vpxor %ymm13, %ymm9, %ymm9
++        vpxor %ymm3, %ymm15, %ymm15
++        xorq %r13, %r11
++        vmovdqa %ymm15, 64(%r9)
++        vpxor %ymm6, %ymm15, %ymm6
++        movq %r11, 64(%r15)
++        vpandn %ymm1, %ymm0, %ymm15
++        vpxor %ymm4, %ymm15, %ymm14
++        andnq %rbp, %rbx, %r11
++        vpandn %ymm2, %ymm1, %ymm15
++        vpxor %ymm0, %ymm15, %ymm15
++        xorq %r8, %r11
++        vpxor %ymm7, %ymm14, %ymm7
++        vpxor %ymm15, %ymm8, %ymm8
++        movq %r11, 72(%r15)
++        /* second pair: the other half of the scalar round */
++        vpsrlq $63, %ymm6, %ymm4
++        vpaddq %ymm6, %ymm6, %ymm0
++        vpaddq %ymm8, %ymm8, %ymm2
++        vpaddq %ymm7, %ymm7, %ymm1
++        vpaddq %ymm9, %ymm9, %ymm3
++        vpor %ymm4, %ymm0, %ymm0
++        vpsrlq $63, %ymm7, %ymm4
++        vpor %ymm4, %ymm1, %ymm1
++        vpsrlq $63, %ymm8, %ymm4
++        vpxor %ymm5, %ymm1, %ymm1
++        vpxor %ymm0, %ymm9, %ymm0
++        vpor %ymm4, %ymm2, %ymm2
++        vpsrlq $63, %ymm9, %ymm4
++        vpor %ymm4, %ymm3, %ymm3
++        vpsrlq $63, %ymm5, %ymm4
++        vpaddq %ymm5, %ymm5, %ymm5
++        vpxor %ymm6, %ymm2, %ymm2
++        vpor %ymm4, %ymm5, %ymm4
++        vpxor %ymm4, %ymm8, %ymm4
++        vpxor %ymm7, %ymm3, %ymm3
++        vpxor %ymm2, %ymm10, %ymm7
++        vpxor 0(%rsp), %ymm0, %ymm10
++        vpxor -32(%r9), %ymm3, %ymm8
++        vpxor %ymm4, %ymm13, %ymm9
++        vpxor -64(%rax), %ymm1, %ymm13
++        vpsrlq $28, %ymm10, %ymm5
++        vpsllq $36, %ymm10, %ymm10
++        vpshufb 32(%rdx), %ymm13, %ymm13
++        vpxor 32(%rax), %ymm4, %ymm6
++        vpor %ymm5, %ymm10, %ymm10
++        vpsrlq $49, %ymm7, %ymm5
++        vpsllq $15, %ymm7, %ymm7
++        vpor %ymm5, %ymm7, %ymm7
++        vpsrlq $7, %ymm8, %ymm5
++        vpsllq $57, %ymm8, %ymm8
++        vpor %ymm5, %ymm8, %ymm8
++        vpsrlq $14, %ymm9, %ymm5
++        vpsllq $50, %ymm9, %ymm9
++        vpor %ymm5, %ymm9, %ymm9
++        vpandn %ymm7, %ymm13, %ymm5
++        vpshufb 96(%rdx), %ymm6, %ymm6
++        vpxor %ymm5, %ymm10, %ymm5
++        vpxor 32(%rsi), %ymm5, %ymm5
++        vpxor %ymm1, %ymm12, %ymm12
++        vmovdqa %ymm5, -128(%rdi)
++        vpandn %ymm8, %ymm7, %ymm5
++        vpxor %ymm5, %ymm13, %ymm5
++        vmovdqa %ymm5, -96(%rdi)
++        vpandn %ymm9, %ymm8, %ymm5
++        vpxor %ymm7, %ymm5, %ymm7
++        vpandn %ymm10, %ymm9, %ymm5
++        vpxor %ymm5, %ymm8, %ymm8
++        vpandn %ymm13, %ymm10, %ymm5
++        vpxor %ymm0, %ymm11, %ymm10
++        vpxor -96(%r9), %ymm1, %ymm11
++        vpxor %ymm5, %ymm9, %ymm9
++        vpxor 96(%rsp), %ymm3, %ymm5
++        vpxor %ymm2, %ymm14, %ymm13
++        vmovdqa %ymm8, -32(%rdi)
++        vmovdqa %ymm9, 0(%rdi)
++        vpsrlq $47, %ymm11, %ymm14
++        vpsllq $17, %ymm11, %ymm11
++        vmovdqa %ymm7, -64(%rdi)
++        vpor %ymm14, %ymm11, %ymm11
++        vpsrlq $31, %ymm13, %ymm14
++        vpsllq $33, %ymm13, %ymm13
++        vpor %ymm14, %ymm13, %ymm13
++        vpsrlq $25, %ymm10, %ymm14
++        vpsllq $39, %ymm10, %ymm10
++        vpor %ymm14, %ymm10, %ymm10
++        vpandn %ymm5, %ymm13, %ymm14
++        vpxor %ymm11, %ymm14, %ymm14
++        vmovdqa %ymm14, 128(%rdi)
++        vpxor %ymm14, %ymm8, %ymm8
++        vpandn %ymm6, %ymm5, %ymm14
++        vpxor %ymm13, %ymm14, %ymm14
++        vmovdqa %ymm14, 160(%rdi)
++        vpxor %ymm14, %ymm9, %ymm9
++        vpandn %ymm10, %ymm6, %ymm14
++        vpxor %ymm5, %ymm14, %ymm5
++        vpandn %ymm11, %ymm10, %ymm14
++        vpxor %ymm6, %ymm14, %ymm6
++        vpandn %ymm13, %ymm11, %ymm14
++        vpxor -64(%r9), %ymm2, %ymm13
++        vpxor -96(%rax), %ymm0, %ymm11
++        vpxor %ymm10, %ymm14, %ymm14
++        vpxor -128(%rax), %ymm4, %ymm10
++        vmovdqa %ymm14, 96(%rdi)
++        vpxor %ymm7, %ymm14, %ymm7
++        vpxor %ymm3, %ymm15, %ymm14
++        vpshufb 0(%rdx), %ymm11, %ymm11
++        vpsrlq $18, %ymm12, %ymm15
++        vpsllq $46, %ymm12, %ymm12
++        vmovdqa %ymm6, 64(%rdi)
++        vpor %ymm15, %ymm12, %ymm12
++        vpsrlq $13, %ymm13, %ymm15
++        vpsllq $51, %ymm13, %ymm13
++        vpor %ymm15, %ymm13, %ymm13
++        vpsrlq $36, %ymm14, %ymm15
++        vmovdqa %ymm5, 32(%rdi)
++        vpsllq $28, %ymm14, %ymm14
++        vpor %ymm15, %ymm14, %ymm14
++        vpsrlq $1, %ymm10, %ymm15
++        vpsllq $63, %ymm10, %ymm10
++        vpor %ymm15, %ymm10, %ymm10
++        vpandn %ymm13, %ymm12, %ymm15
++        vpxor %ymm11, %ymm15, %ymm15
++        vmovdqa %ymm15, -64(%rcx)
++        vpxor %ymm6, %ymm15, %ymm6
++        vpandn %ymm14, %ymm13, %ymm15
++        vpxor %ymm12, %ymm15, %ymm15
++        vmovdqa %ymm15, -32(%rcx)
++        vpxor %ymm7, %ymm15, %ymm7
++        vpandn %ymm10, %ymm14, %ymm15
++        vpxor %ymm13, %ymm15, %ymm15
++        vpxor 0(%r9), %ymm4, %ymm13
++        vmovdqa %ymm15, 0(%rcx)
++        vpxor %ymm15, %ymm8, %ymm8
++        vpandn %ymm11, %ymm10, %ymm15
++        vpxor %ymm14, %ymm15, %ymm15
++        vpxor 32(%r9), %ymm0, %ymm14
++        vmovdqa %ymm15, 32(%rcx)
++        vpxor %ymm15, %ymm9, %ymm9
++        vpandn %ymm12, %ymm11, %ymm15
++        vpxor -32(%rax), %ymm2, %ymm12
++        vpxor 32(%rsp), %ymm1, %ymm11
++        vpxor 96(%rax), %ymm4, %ymm4
++        vpxor 64(%r9), %ymm1, %ymm1
++        vpxor -96(%rdi), %ymm6, %ymm6
++        vpxor %ymm10, %ymm15, %ymm15
++        vpxor 64(%rax), %ymm3, %ymm10
++        vmovdqa %ymm15, -96(%rcx)
++        vpxor %ymm5, %ymm15, %ymm5
++        vpsrlq $20, %ymm13, %ymm15
++        vpsllq $44, %ymm13, %ymm13
++        vpxor 0(%rax), %ymm3, %ymm3
++        vpxor 64(%rsp), %ymm2, %ymm2
++        vpxor -128(%r9), %ymm0, %ymm0
++        vpor %ymm15, %ymm13, %ymm13
++        vpsrlq $10, %ymm14, %ymm15
++        vpsllq $54, %ymm14, %ymm14
++        vpor %ymm15, %ymm14, %ymm14
++        vpsrlq $27, %ymm11, %ymm15
++        vpsllq $37, %ymm11, %ymm11
++        vpor %ymm15, %ymm11, %ymm11
++        vpsrlq $22, %ymm12, %ymm15
++        vpsllq $42, %ymm12, %ymm12
++        vpxor -128(%rdi), %ymm5, %ymm5
++        vpor %ymm15, %ymm12, %ymm12
++        vpsrlq $3, %ymm10, %ymm15
++        vpsllq $61, %ymm10, %ymm10
++        vpor %ymm15, %ymm10, %ymm10
++        vpandn %ymm11, %ymm14, %ymm15
++        vpxor %ymm13, %ymm15, %ymm15
++        vmovdqa %ymm15, 288(%rdi)
++        vpxor %ymm15, %ymm8, %ymm8
++        vpandn %ymm12, %ymm11, %ymm15
++        vpxor %ymm14, %ymm15, %ymm15
++        vmovdqa %ymm15, -128(%rcx)
++        vpxor %ymm15, %ymm9, %ymm9
++        vpandn %ymm10, %ymm12, %ymm15
++        vpxor %ymm11, %ymm15, %ymm11
++        vpandn %ymm13, %ymm10, %ymm15
++        vpxor %ymm12, %ymm15, %ymm12
++        vpandn %ymm14, %ymm13, %ymm15
++        vpxor %ymm10, %ymm15, %ymm10
++        vpsrlq $26, %ymm1, %ymm15
++        vpsllq $38, %ymm1, %ymm1
++        vpor %ymm1, %ymm15, %ymm1
++        vpsrlq $30, %ymm2, %ymm15
++        vpsllq $34, %ymm2, %ymm2
++        vpor %ymm2, %ymm15, %ymm2
++        vpsrlq $37, %ymm3, %ymm15
++        vpsllq $27, %ymm3, %ymm3
++        vpxor %ymm5, %ymm11, %ymm5
++        vpxor %ymm6, %ymm12, %ymm6
++        vpor %ymm3, %ymm15, %ymm3
++        vpsrlq $53, %ymm4, %ymm15
++        vpsllq $11, %ymm4, %ymm4
++        vpxor %ymm7, %ymm10, %ymm7
++        vpor %ymm4, %ymm15, %ymm4
++        vpsrlq $51, %ymm0, %ymm15
++        vpsllq $13, %ymm0, %ymm0
++        vpor %ymm0, %ymm15, %ymm0
++        vpandn %ymm3, %ymm2, %ymm15
++        vpxor %ymm1, %ymm15, %ymm13
++        vpandn %ymm4, %ymm3, %ymm15
++        vpxor %ymm2, %ymm15, %ymm15
++        vmovdqa %ymm15, 64(%rcx)
++        vpxor %ymm5, %ymm15, %ymm5
++        vpandn %ymm0, %ymm4, %ymm15
++        vpxor %ymm13, %ymm9, %ymm9
++        vpxor %ymm3, %ymm15, %ymm15
++        vmovdqa %ymm15, 96(%rcx)
++        vpxor %ymm6, %ymm15, %ymm6
++        vpandn %ymm1, %ymm0, %ymm15
++        vpxor %ymm4, %ymm15, %ymm14
++        vpandn %ymm2, %ymm1, %ymm15
++        vpxor %ymm0, %ymm15, %ymm15
++        vpxor %ymm7, %ymm14, %ymm7
++        vpxor %ymm15, %ymm8, %ymm8
++        addq $64, %rsi
++        vpsrlq $63, %ymm6, %ymm4
++        vpaddq %ymm6, %ymm6, %ymm0
++        vpaddq %ymm8, %ymm8, %ymm2
++        movq 8(%r14), %rbx
++        vpaddq %ymm7, %ymm7, %ymm1
++        vpaddq %ymm9, %ymm9, %ymm3
++        xorq 680(%rsp), %rbx
++        vpor %ymm4, %ymm0, %ymm0
++        vpsrlq $63, %ymm7, %ymm4
++        rorxq $63, %rbx, %rbx
++        vpor %ymm4, %ymm1, %ymm1
++        vpsrlq $63, %ymm8, %ymm4
++        movq 56(%r14), %rbp
++        vpxor %ymm5, %ymm1, %ymm1
++        vpxor %ymm0, %ymm9, %ymm0
++        vpor %ymm4, %ymm2, %ymm2
++        xorq 688(%rsp), %rbp
++        vpsrlq $63, %ymm9, %ymm4
++        vpor %ymm4, %ymm3, %ymm3
++        rorxq $58, %rbp, %rbp
++        vpsrlq $63, %ymm5, %ymm4
++        vpaddq %ymm5, %ymm5, %ymm5
++        movq 104(%r14), %r12
++        vpxor %ymm6, %ymm2, %ymm2
++        vpor %ymm4, %ymm5, %ymm4
++        xorq 696(%rsp), %r12
++        vpxor %ymm4, %ymm8, %ymm4
++        vpxor %ymm7, %ymm3, %ymm3
++        rorxq $39, %r12, %r12
++        vpxor %ymm2, %ymm10, %ymm7
++        vpxor -128(%rdi), %ymm0, %ymm10
++        vpxor 0(%rcx), %ymm3, %ymm8
++        movq 152(%r14), %r13
++        vpxor %ymm4, %ymm13, %ymm9
++        vpxor 64(%rdi), %ymm1, %ymm13
++        xorq 704(%rsp), %r13
++        vpsrlq $28, %ymm10, %ymm5
++        vpsllq $36, %ymm10, %ymm10
++        rorxq $56, %r13, %r13
++        vpshufb 32(%rdx), %ymm13, %ymm13
++        vpxor 160(%rdi), %ymm4, %ymm6
++        movq 160(%r14), %r8
++        vpor %ymm5, %ymm10, %ymm10
++        vpsrlq $49, %ymm7, %ymm5
++        xorq 672(%rsp), %r8
++        vpsllq $15, %ymm7, %ymm7
++        vpor %ymm5, %ymm7, %ymm7
++        vpsrlq $7, %ymm8, %ymm5
++        rorxq $46, %r8, %r8
++        vpsllq $57, %ymm8, %ymm8
++        vpor %ymm5, %ymm8, %ymm8
++        andnq %r12, %rbp, %r11
++        vpsrlq $14, %ymm9, %ymm5
++        vpsllq $50, %ymm9, %ymm9
++        xorq %rbx, %r11
++        vpor %ymm5, %ymm9, %ymm9
++        vpandn %ymm7, %ymm13, %ymm5
++        movq %r11, 80(%r15)
++        vpshufb 96(%rdx), %ymm6, %ymm6
++        vpxor %ymm5, %ymm10, %ymm5
++        andnq %r13, %r12, %r11
++        vpxor 0(%rsi), %ymm5, %ymm5
++        vpxor %ymm1, %ymm12, %ymm12
++        vmovdqa %ymm5, 0(%rsp)
++        xorq %rbp, %r11
++        vpandn %ymm8, %ymm7, %ymm5
++        vpxor %ymm5, %ymm13, %ymm5
++        movq %r11, 88(%r15)
++        vmovdqa %ymm5, 32(%rsp)
++        vpandn %ymm9, %ymm8, %ymm5
++        andnq %r8, %r13, %r11
++        vpxor %ymm7, %ymm5, %ymm7
++        vpandn %ymm10, %ymm9, %ymm5
++        xorq %r12, %r11
++        vpxor %ymm5, %ymm8, %ymm8
++        vpandn %ymm13, %ymm10, %ymm5
++        vpxor %ymm0, %ymm11, %ymm10
++        movq %r11, 96(%r15)
++        vpxor -64(%rcx), %ymm1, %ymm11
++        vpxor %ymm5, %ymm9, %ymm9
++        andnq %rbx, %r8, %r11
++        vpxor -32(%rdi), %ymm3, %ymm5
++        vpxor %ymm2, %ymm14, %ymm13
++        xorq %r13, %r11
++        vmovdqa %ymm8, 96(%rsp)
++        vmovdqa %ymm9, -128(%rax)
++        movq %r11, 104(%r15)
++        vpsrlq $47, %ymm11, %ymm14
++        vpsllq $17, %ymm11, %ymm11
++        andnq %rbp, %rbx, %r11
++        vmovdqa %ymm7, 64(%rsp)
++        vpor %ymm14, %ymm11, %ymm11
++        vpsrlq $31, %ymm13, %ymm14
++        xorq %r8, %r11
++        vpsllq $33, %ymm13, %ymm13
++        vpor %ymm14, %ymm13, %ymm13
++        movq %r11, 112(%r15)
++        vpsrlq $25, %ymm10, %ymm14
++        vpsllq $39, %ymm10, %ymm10
++        movq 32(%r14), %rbx
++        vpor %ymm14, %ymm10, %ymm10
++        vpandn %ymm5, %ymm13, %ymm14
++        xorq 704(%rsp), %rbx
++        vpxor %ymm11, %ymm14, %ymm14
++        vmovdqa %ymm14, 0(%rax)
++        rorxq $37, %rbx, %rbx
++        vpxor %ymm14, %ymm8, %ymm8
++        vpandn %ymm6, %ymm5, %ymm14
++        vpxor %ymm13, %ymm14, %ymm14
++        movq 40(%r14), %rbp
++        vmovdqa %ymm14, 32(%rax)
++        vpxor %ymm14, %ymm9, %ymm9
++        xorq 672(%rsp), %rbp
++        vpandn %ymm10, %ymm6, %ymm14
++        vpxor %ymm5, %ymm14, %ymm5
++        rorxq $28, %rbp, %rbp
++        vpandn %ymm11, %ymm10, %ymm14
++        vpxor %ymm6, %ymm14, %ymm6
++        movq 88(%r14), %r12
++        vpandn %ymm13, %ymm11, %ymm14
++        vpxor -32(%rcx), %ymm2, %ymm13
++        xorq 680(%rsp), %r12
++        vpxor 32(%rdi), %ymm0, %ymm11
++        vpxor %ymm10, %ymm14, %ymm14
++        vpxor 0(%rdi), %ymm4, %ymm10
++        rorxq $54, %r12, %r12
++        vmovdqa %ymm14, -32(%rax)
++        vpxor %ymm7, %ymm14, %ymm7
++        movq 136(%r14), %r13
++        vpxor %ymm3, %ymm15, %ymm14
++        vpshufb 0(%rdx), %ymm11, %ymm11
++        xorq 688(%rsp), %r13
++        vpsrlq $18, %ymm12, %ymm15
++        vpsllq $46, %ymm12, %ymm12
++        rorxq $49, %r13, %r13
++        vmovdqa %ymm6, -64(%rax)
++        vpor %ymm15, %ymm12, %ymm12
++        movq 184(%r14), %r8
++        vpsrlq $13, %ymm13, %ymm15
++        vpsllq $51, %ymm13, %ymm13
++        vpor %ymm15, %ymm13, %ymm13
++        xorq 696(%rsp), %r8
++        vpsrlq $36, %ymm14, %ymm15
++        vmovdqa %ymm5, -96(%rax)
++        rorxq $8, %r8, %r8
++        vpsllq $28, %ymm14, %ymm14
++        vpor %ymm15, %ymm14, %ymm14
++        andnq %r12, %rbp, %r11
++        vpsrlq $1, %ymm10, %ymm15
++        vpsllq $63, %ymm10, %ymm10
++        xorq %rbx, %r11
++        vpor %ymm15, %ymm10, %ymm10
++        vpandn %ymm13, %ymm12, %ymm15
++        vpxor %ymm11, %ymm15, %ymm15
++        movq %r11, 120(%r15)
++        vmovdqa %ymm15, -96(%r9)
++        vpxor %ymm6, %ymm15, %ymm6
++        andnq %r13, %r12, %r11
++        vpandn %ymm14, %ymm13, %ymm15
++        vpxor %ymm12, %ymm15, %ymm15
++        xorq %rbp, %r11
++        vmovdqa %ymm15, -64(%r9)
++        vpxor %ymm7, %ymm15, %ymm7
++        movq %r11, 128(%r15)
++        vpandn %ymm10, %ymm14, %ymm15
++        vpxor %ymm13, %ymm15, %ymm15
++        andnq %r8, %r13, %r11
++        vpxor 32(%rcx), %ymm4, %ymm13
++        vmovdqa %ymm15, -32(%r9)
++        vpxor %ymm15, %ymm8, %ymm8
++        xorq %r12, %r11
++        vpandn %ymm11, %ymm10, %ymm15
++        vpxor %ymm14, %ymm15, %ymm15
++        movq %r11, 136(%r15)
++        vpxor 64(%rcx), %ymm0, %ymm14
++        vmovdqa %ymm15, 0(%r9)
++        andnq %rbx, %r8, %r11
++        vpxor %ymm15, %ymm9, %ymm9
++        vpandn %ymm12, %ymm11, %ymm15
++        xorq %r13, %r11
++        vpxor 96(%rdi), %ymm2, %ymm12
++        vpxor -96(%rdi), %ymm1, %ymm11
++        movq %r11, 144(%r15)
++        vpxor -128(%rcx), %ymm4, %ymm4
++        vpxor 96(%rcx), %ymm1, %ymm1
++        vpxor 32(%rsp), %ymm6, %ymm6
++        andnq %rbp, %rbx, %r11
++        vpxor %ymm10, %ymm15, %ymm15
++        vpxor 288(%rdi), %ymm3, %ymm10
++        xorq %r8, %r11
++        vmovdqa %ymm15, -128(%r9)
++        vpxor %ymm5, %ymm15, %ymm5
++        movq %r11, 152(%r15)
++        vpsrlq $20, %ymm13, %ymm15
++        vpsllq $44, %ymm13, %ymm13
++        movq 16(%r14), %rbx
++        vpxor 128(%rdi), %ymm3, %ymm3
++        vpxor -64(%rdi), %ymm2, %ymm2
++        xorq 688(%rsp), %rbx
++        vpxor -96(%rcx), %ymm0, %ymm0
++        vpor %ymm15, %ymm13, %ymm13
++        vpsrlq $10, %ymm14, %ymm15
++        rorxq $2, %rbx, %rbx
++        vpsllq $54, %ymm14, %ymm14
++        vpor %ymm15, %ymm14, %ymm14
++        movq 64(%r14), %rbp
++        vpsrlq $27, %ymm11, %ymm15
++        vpsllq $37, %ymm11, %ymm11
++        xorq 696(%rsp), %rbp
++        vpor %ymm15, %ymm11, %ymm11
++        vpsrlq $22, %ymm12, %ymm15
++        rorxq $9, %rbp, %rbp
++        vpsllq $42, %ymm12, %ymm12
++        vpxor 0(%rsp), %ymm5, %ymm5
++        movq 112(%r14), %r12
++        vpor %ymm15, %ymm12, %ymm12
++        vpsrlq $3, %ymm10, %ymm15
++        vpsllq $61, %ymm10, %ymm10
++        xorq 704(%rsp), %r12
++        vpor %ymm15, %ymm10, %ymm10
++        vpandn %ymm11, %ymm14, %ymm15
++        rorxq $25, %r12, %r12
++        vpxor %ymm13, %ymm15, %ymm15
++        vmovdqa %ymm15, 64(%rax)
++        movq 120(%r14), %r13
++        vpxor %ymm15, %ymm8, %ymm8
++        vpandn %ymm12, %ymm11, %ymm15
++        xorq 672(%rsp), %r13
++        vpxor %ymm14, %ymm15, %ymm15
++        vmovdqa %ymm15, 96(%rax)
++        vpxor %ymm15, %ymm9, %ymm9
++        rorxq $23, %r13, %r13
++        vpandn %ymm10, %ymm12, %ymm15
++        vpxor %ymm11, %ymm15, %ymm11
++        movq 168(%r14), %r8
++        vpandn %ymm13, %ymm10, %ymm15
++        vpxor %ymm12, %ymm15, %ymm12
++        xorq 680(%rsp), %r8
++        vpandn %ymm14, %ymm13, %ymm15
++        vpxor %ymm10, %ymm15, %ymm10
++        rorxq $62, %r8, %r8
++        vpsrlq $26, %ymm1, %ymm15
++        vpsllq $38, %ymm1, %ymm1
++        andnq %r12, %rbp, %r11
++        vpor %ymm1, %ymm15, %ymm1
++        vpsrlq $30, %ymm2, %ymm15
++        vpsllq $34, %ymm2, %ymm2
++        xorq %rbx, %r11
++        vpor %ymm2, %ymm15, %ymm2
++        vpsrlq $37, %ymm3, %ymm15
++        movq %r11, 160(%r15)
++        vpsllq $27, %ymm3, %ymm3
++        vpxor %ymm5, %ymm11, %ymm5
++        andnq %r13, %r12, %r11
++        vpxor %ymm6, %ymm12, %ymm6
++        vpor %ymm3, %ymm15, %ymm3
++        xorq %rbp, %r11
++        vpsrlq $53, %ymm4, %ymm15
++        vpsllq $11, %ymm4, %ymm4
++        movq %r11, 168(%r15)
++        vpxor %ymm7, %ymm10, %ymm7
++        vpor %ymm4, %ymm15, %ymm4
++        vpsrlq $51, %ymm0, %ymm15
++        andnq %r8, %r13, %r11
++        vpsllq $13, %ymm0, %ymm0
++        vpor %ymm0, %ymm15, %ymm0
++        xorq %r12, %r11
++        vpandn %ymm3, %ymm2, %ymm15
++        vpxor %ymm1, %ymm15, %ymm13
++        movq %r11, 176(%r15)
++        vpandn %ymm4, %ymm3, %ymm15
++        vpxor %ymm2, %ymm15, %ymm15
++        andnq %rbx, %r8, %r11
++        vmovdqa %ymm15, 32(%r9)
++        vpxor %ymm5, %ymm15, %ymm5
++        xorq %r13, %r11
++        vpandn %ymm0, %ymm4, %ymm15
++        vpxor %ymm13, %ymm9, %ymm9
++        vpxor %ymm3, %ymm15, %ymm15
++        movq %r11, 184(%r15)
++        vmovdqa %ymm15, 64(%r9)
++        vpxor %ymm6, %ymm15, %ymm6
++        andnq %rbp, %rbx, %r11
++        vpandn %ymm1, %ymm0, %ymm15
++        vpxor %ymm4, %ymm15, %ymm14
++        xorq %r8, %r11
++        vpandn %ymm2, %ymm1, %ymm15
++        vpxor %ymm0, %ymm15, %ymm15
++        movq %r11, 192(%r15)
++        vpxor %ymm7, %ymm14, %ymm7
++        vpxor %ymm15, %ymm8, %ymm8
++        xchgq %r14, %r15
++        cmpq %r10, %rsi
++        jne Lcq_second
++        movq 728(%rsp), %r8
++        addq $32, %rsi
++        subq $128, %rdi
++        movq 608(%rsp), %rcx
++        /* Theta uses ymm4 for the right shifts. C0 dies before D4. */
++        vpsrlq $63, %ymm6, %ymm4
++        vpaddq %ymm6, %ymm6, %ymm0
++        vpor %ymm4, %ymm0, %ymm0
++        vpxor %ymm9, %ymm0, %ymm0
++        vpsrlq $63, %ymm7, %ymm4
++        vpaddq %ymm7, %ymm7, %ymm1
++        vpor %ymm4, %ymm1, %ymm1
++        vpxor %ymm5, %ymm1, %ymm1
++        vpsrlq $63, %ymm8, %ymm4
++        vpaddq %ymm8, %ymm8, %ymm2
++        vpor %ymm4, %ymm2, %ymm2
++        vpxor %ymm6, %ymm2, %ymm2
++        vpsrlq $63, %ymm9, %ymm4
++        vpaddq %ymm9, %ymm9, %ymm3
++        vpor %ymm4, %ymm3, %ymm3
++        vpxor %ymm7, %ymm3, %ymm3
++        vpsrlq $63, %ymm5, %ymm4
++        vpaddq %ymm5, %ymm5, %ymm5
++        vpor %ymm4, %ymm5, %ymm4
++        vpxor %ymm8, %ymm4, %ymm4
++        cmpw $0, 8(%r8)
++        jne Lcq_chain
++        /* The last chi has no parities to feed. Transpose the outputs
++         * as pairs of words and write the two halves separately. */
++        movzwq 0(%r8), %rax
++        addq %rcx, %rax
++        movzwq 2(%r8), %r9
++        addq %rcx, %r9
++        movzwq 4(%r8), %r10
++        addq %rcx, %r10
++        movzwq 6(%r8), %r8
++        addq %rcx, %r8
++        /* Park one carried word beyond the scratch bank
++         * to free a temporary for the first output transpose. */
++        vmovdqa %ymm12, 608(%rsp)
++        /* Final rho bias is 4 since 23*36 + 4 = 13*64. */
++        vpxor %ymm10, %ymm2, %ymm10
++        vpxor %ymm13, %ymm4, %ymm13
++        vpxor 0(%rsp), %ymm0, %ymm5
++        vpxor 192(%rsp), %ymm1, %ymm6
++        vpxor 480(%rsp), %ymm3, %ymm7
++        vpsrlq $60, %ymm5, %ymm8
++        vpsllq $4, %ymm5, %ymm5
++        vpor %ymm8, %ymm5, %ymm5
++        vpshufb 128(%rdx), %ymm6, %ymm6
++        vpsrlq $17, %ymm10, %ymm8
++        vpsllq $47, %ymm10, %ymm10
++        vpor %ymm8, %ymm10, %ymm10
++        vpsrlq $39, %ymm7, %ymm8
++        vpsllq $25, %ymm7, %ymm7
++        vpor %ymm8, %ymm7, %ymm7
++        vpsrlq $46, %ymm13, %ymm8
++        vpsllq $18, %ymm13, %ymm13
++        vpor %ymm8, %ymm13, %ymm13
++        vpandn %ymm10, %ymm6, %ymm8
++        vpxor %ymm5, %ymm8, %ymm8
++        vpxor 0(%rsi), %ymm8, %ymm8
++        vmovdqa %ymm8, 0(%rdi)
++        vpandn %ymm7, %ymm10, %ymm9
++        vpxor %ymm6, %ymm9, %ymm9
++        vmovdqa %ymm9, 32(%rdi)
++        vpandn %ymm13, %ymm7, %ymm12
++        vpxor %ymm10, %ymm12, %ymm12
++        vmovdqa %ymm12, 64(%rdi)
++        vpandn %ymm5, %ymm13, %ymm10
++        vpxor %ymm7, %ymm10, %ymm10
++        vmovdqa %ymm10, 96(%rdi)
++        vpunpcklqdq %ymm9, %ymm8, %ymm7
++        vpunpckhqdq %ymm9, %ymm8, %ymm8
++        vpunpcklqdq %ymm10, %ymm12, %ymm9
++        vpunpckhqdq %ymm10, %ymm12, %ymm12
++        vperm2i128 $0x20, %ymm9, %ymm7, %ymm10
++        vmovdqu %ymm10, 0(%rax)
++        vperm2i128 $0x31, %ymm9, %ymm7, %ymm7
++        vmovdqu %ymm7, 0(%r10)
++        vperm2i128 $0x20, %ymm12, %ymm8, %ymm10
++        vmovdqu %ymm10, 0(%r9)
++        vperm2i128 $0x31, %ymm12, %ymm8, %ymm8
++        vmovdqu %ymm8, 0(%r8)
++        vpandn %ymm6, %ymm5, %ymm7
++        vpxor %ymm13, %ymm7, %ymm7
++        vmovdqa %ymm7, 128(%rdi)
++        /* Output row 1. */
++        vpxor %ymm11, %ymm0, %ymm11
++        vpxor %ymm14, %ymm2, %ymm14
++        vpxor 96(%rsp), %ymm3, %ymm5
++        vpxor 288(%rsp), %ymm4, %ymm6
++        vpxor 416(%rsp), %ymm1, %ymm8
++        vpshufd $0xb1, %ymm5, %ymm5
++        vpshufb 64(%rdx), %ymm6, %ymm6
++        vpsrlq $57, %ymm11, %ymm9
++        vpsllq $7, %ymm11, %ymm11
++        vpor %ymm9, %ymm11, %ymm11
++        vpsrlq $15, %ymm8, %ymm9
++        vpsllq $49, %ymm8, %ymm8
++        vpor %ymm9, %ymm8, %ymm8
++        vpsrlq $63, %ymm14, %ymm9
++        vpsllq $1, %ymm14, %ymm14
++        vpor %ymm9, %ymm14, %ymm14
++        vpandn %ymm11, %ymm6, %ymm9
++        vpxor %ymm5, %ymm9, %ymm9
++        vmovdqa %ymm9, 160(%rdi)
++        vpandn %ymm8, %ymm11, %ymm10
++        vpxor %ymm6, %ymm10, %ymm10
++        vmovdqa %ymm10, 192(%rdi)
++        vpandn %ymm14, %ymm8, %ymm12
++        vpxor %ymm11, %ymm12, %ymm12
++        vmovdqa %ymm12, 224(%rdi)
++        vpunpcklqdq %ymm9, %ymm7, %ymm11
++        vpunpckhqdq %ymm9, %ymm7, %ymm7
++        vpunpcklqdq %ymm12, %ymm10, %ymm9
++        vpunpckhqdq %ymm12, %ymm10, %ymm10
++        vperm2i128 $0x20, %ymm9, %ymm11, %ymm12
++        vmovdqu %ymm12, 32(%rax)
++        vperm2i128 $0x31, %ymm9, %ymm11, %ymm11
++        vmovdqu %ymm11, 32(%r10)
++        vperm2i128 $0x20, %ymm10, %ymm7, %ymm12
++        vmovdqu %ymm12, 32(%r9)
++        vperm2i128 $0x31, %ymm10, %ymm7, %ymm7
++        vmovdqu %ymm7, 32(%r8)
++        vpandn %ymm5, %ymm14, %ymm7
++        vpxor %ymm8, %ymm7, %ymm7
++        vmovdqa %ymm7, 256(%rdi)
++        vpandn %ymm6, %ymm5, %ymm8
++        vpxor %ymm14, %ymm8, %ymm8
++        vmovdqa %ymm8, 288(%rdi)
++        /* Output row 2. */
++        vpxor 32(%rsp), %ymm1, %ymm5
++        vpxor 224(%rsp), %ymm2, %ymm6
++        vpxor 320(%rsp), %ymm3, %ymm9
++        vpxor 512(%rsp), %ymm4, %ymm10
++        vpxor 544(%rsp), %ymm0, %ymm11
++        vpsrlq $59, %ymm5, %ymm12
++        vpsllq $5, %ymm5, %ymm5
++        vpor %ymm12, %ymm5, %ymm5
++        vpsrlq $54, %ymm6, %ymm12
++        vpsllq $10, %ymm6, %ymm6
++        vpor %ymm12, %ymm6, %ymm6
++        vpsrlq $35, %ymm9, %ymm12
++        vpsllq $29, %ymm9, %ymm9
++        vpor %ymm12, %ymm9, %ymm9
++        vpsrlq $52, %ymm10, %ymm12
++        vpsllq $12, %ymm10, %ymm10
++        vpor %ymm12, %ymm10, %ymm10
++        vpsrlq $42, %ymm11, %ymm12
++        vpsllq $22, %ymm11, %ymm11
++        vpor %ymm12, %ymm11, %ymm11
++        vpandn %ymm9, %ymm6, %ymm12
++        vpxor %ymm5, %ymm12, %ymm12
++        vmovdqa %ymm12, 320(%rdi)
++        vpandn %ymm10, %ymm9, %ymm13
++        vpxor %ymm6, %ymm13, %ymm13
++        vmovdqa %ymm13, 352(%rdi)
++        vpunpcklqdq %ymm8, %ymm7, %ymm14
++        vpunpckhqdq %ymm8, %ymm7, %ymm7
++        vpunpcklqdq %ymm13, %ymm12, %ymm8
++        vpunpckhqdq %ymm13, %ymm12, %ymm12
++        vperm2i128 $0x20, %ymm8, %ymm14, %ymm13
++        vmovdqu %ymm13, 64(%rax)
++        vperm2i128 $0x31, %ymm8, %ymm14, %ymm14
++        vmovdqu %ymm14, 64(%r10)
++        vperm2i128 $0x20, %ymm12, %ymm7, %ymm13
++        vmovdqu %ymm13, 64(%r9)
++        vperm2i128 $0x31, %ymm12, %ymm7, %ymm7
++        vmovdqu %ymm7, 64(%r8)
++        vpandn %ymm11, %ymm10, %ymm7
++        vpxor %ymm9, %ymm7, %ymm7
++        vmovdqa %ymm7, 384(%rdi)
++        vpandn %ymm5, %ymm11, %ymm8
++        vpxor %ymm10, %ymm8, %ymm8
++        vmovdqa %ymm8, 416(%rdi)
++        vpandn %ymm6, %ymm5, %ymm9
++        vpxor %ymm11, %ymm9, %ymm9
++        vmovdqa %ymm9, 448(%rdi)
++        /* Output row 3. */
++        vpxor %ymm15, %ymm3, %ymm15
++        vpxor 128(%rsp), %ymm4, %ymm5
++        vpxor 160(%rsp), %ymm0, %ymm6
++        vpxor 608(%rsp), %ymm1, %ymm10
++        vpxor 448(%rsp), %ymm2, %ymm11
++        vpsrlq $33, %ymm5, %ymm12
++        vpsllq $31, %ymm5, %ymm5
++        vpor %ymm12, %ymm5, %ymm5
++        vpshufb 160(%rdx), %ymm6, %ymm6
++        vpsrlq $50, %ymm10, %ymm12
++        vpsllq $14, %ymm10, %ymm10
++        vpor %ymm12, %ymm10, %ymm10
++        vpsrlq $45, %ymm11, %ymm12
++        vpsllq $19, %ymm11, %ymm11
++        vpor %ymm12, %ymm11, %ymm11
++        vpsrlq $4, %ymm15, %ymm12
++        vpsllq $60, %ymm15, %ymm15
++        vpor %ymm12, %ymm15, %ymm15
++        vpandn %ymm10, %ymm6, %ymm12
++        vpxor %ymm5, %ymm12, %ymm12
++        vmovdqa %ymm12, 480(%rdi)
++        vpunpcklqdq %ymm8, %ymm7, %ymm13
++        vpunpckhqdq %ymm8, %ymm7, %ymm7
++        vpunpcklqdq %ymm12, %ymm9, %ymm8
++        vpunpckhqdq %ymm12, %ymm9, %ymm9
++        vperm2i128 $0x20, %ymm8, %ymm13, %ymm12
++        vmovdqu %ymm12, 96(%rax)
++        vperm2i128 $0x31, %ymm8, %ymm13, %ymm13
++        vmovdqu %ymm13, 96(%r10)
++        vperm2i128 $0x20, %ymm9, %ymm7, %ymm12
++        vmovdqu %ymm12, 96(%r9)
++        vperm2i128 $0x31, %ymm9, %ymm7, %ymm7
++        vmovdqu %ymm7, 96(%r8)
++        vpandn %ymm11, %ymm10, %ymm7
++        vpxor %ymm6, %ymm7, %ymm7
++        vmovdqa %ymm7, 512(%rdi)
++        vpandn %ymm15, %ymm11, %ymm8
++        vpxor %ymm10, %ymm8, %ymm8
++        vmovdqa %ymm8, 544(%rdi)
++        vpandn %ymm5, %ymm15, %ymm9
++        vpxor %ymm11, %ymm9, %ymm9
++        vmovdqa %ymm9, 576(%rdi)
++        vpandn %ymm6, %ymm5, %ymm10
++        vpxor %ymm15, %ymm10, %ymm10
++        vmovdqa %ymm10, 608(%rdi)
++        vpunpcklqdq %ymm8, %ymm7, %ymm5
++        vpunpckhqdq %ymm8, %ymm7, %ymm7
++        vpunpcklqdq %ymm10, %ymm9, %ymm8
++        vpunpckhqdq %ymm10, %ymm9, %ymm9
++        vperm2i128 $0x20, %ymm8, %ymm5, %ymm10
++        vmovdqu %ymm10, 128(%rax)
++        vperm2i128 $0x31, %ymm8, %ymm5, %ymm5
++        vmovdqu %ymm5, 128(%r10)
++        vperm2i128 $0x20, %ymm9, %ymm7, %ymm10
++        vmovdqu %ymm10, 128(%r9)
++        vperm2i128 $0x31, %ymm9, %ymm7, %ymm7
++        vmovdqu %ymm7, 128(%r8)
++        /* Output row 4. */
++        vpxor 64(%rsp), %ymm2, %ymm5
++        vpxor 256(%rsp), %ymm3, %ymm6
++        vpxor 352(%rsp), %ymm4, %ymm7
++        vpxor 384(%rsp), %ymm0, %ymm8
++        vpxor 576(%rsp), %ymm1, %ymm9
++        vpsrlq $62, %ymm5, %ymm0
++        vpsllq $2, %ymm5, %ymm5
++        vpor %ymm0, %ymm5, %ymm5
++        vpsrlq $5, %ymm6, %ymm0
++        vpsllq $59, %ymm6, %ymm6
++        vpor %ymm0, %ymm6, %ymm6
++        vpsrlq $21, %ymm7, %ymm0
++        vpsllq $43, %ymm7, %ymm7
++        vpor %ymm0, %ymm7, %ymm7
++        vpsrlq $19, %ymm8, %ymm0
++        vpsllq $45, %ymm8, %ymm8
++        vpor %ymm0, %ymm8, %ymm8
++        vpsrlq $58, %ymm9, %ymm0
++        vpsllq $6, %ymm9, %ymm9
++        vpor %ymm0, %ymm9, %ymm9
++        vpandn %ymm7, %ymm6, %ymm0
++        vpxor %ymm5, %ymm0, %ymm0
++        vmovdqa %ymm0, 640(%rdi)
++        vpandn %ymm8, %ymm7, %ymm1
++        vpxor %ymm6, %ymm1, %ymm1
++        vmovdqa %ymm1, 672(%rdi)
++        vpandn %ymm9, %ymm8, %ymm2
++        vpxor %ymm7, %ymm2, %ymm2
++        vmovdqa %ymm2, 704(%rdi)
++        vpandn %ymm5, %ymm9, %ymm3
++        vpxor %ymm8, %ymm3, %ymm3
++        vmovdqa %ymm3, 736(%rdi)
++        vpunpcklqdq %ymm1, %ymm0, %ymm4
++        vpunpckhqdq %ymm1, %ymm0, %ymm0
++        vpunpcklqdq %ymm3, %ymm2, %ymm1
++        vpunpckhqdq %ymm3, %ymm2, %ymm2
++        vperm2i128 $0x20, %ymm1, %ymm4, %ymm3
++        vmovdqu %ymm3, 160(%rax)
++        vperm2i128 $0x31, %ymm1, %ymm4, %ymm4
++        vmovdqu %ymm4, 160(%r10)
++        vperm2i128 $0x20, %ymm2, %ymm0, %ymm3
++        vmovdqu %ymm3, 160(%r9)
++        vperm2i128 $0x31, %ymm2, %ymm0, %ymm0
++        vmovdqu %ymm0, 160(%r8)
++        vpandn %ymm6, %ymm5, %ymm0
++        vpxor %ymm9, %ymm0, %ymm0
++        vmovdqa %ymm0, 768(%rdi)
++        vmovq %xmm0, 192(%rax)
++        vmovhpd %xmm0, 192(%r9)
++        vextracti128 $1, %ymm0, %xmm0
++        vmovq %xmm0, 192(%r10)
++        vmovhpd %xmm0, 192(%r8)
++        jmp Lcq_done
++Lcq_chain:
++        /* Only the three matrix rates leave this intermediate
++         * permutation. XOR the next block into lane zero before
++         * saving the state, while chi outputs are still live. */
++        movq 656(%rsp), %rax
++        addq $136, %rax
++        movq %rax, 656(%rsp)
++        leaq 10(%r8), %r9
++        movq %r9, 648(%rsp)
++        movzwq 2(%r8), %r9
++        addq %rcx, %r9
++        movzwq 4(%r8), %r10
++        addq %rcx, %r10
++        movzwq 6(%r8), %r8
++        addq %rcx, %r8
++        vmovdqa %ymm12, 608(%rsp)
++        /* Final rho bias is 4 since 23*36 + 4 = 13*64. */
++        vpxor %ymm10, %ymm2, %ymm10
++        vpxor %ymm13, %ymm4, %ymm13
++        vpxor 0(%rsp), %ymm0, %ymm5
++        vpxor 192(%rsp), %ymm1, %ymm6
++        vpxor 480(%rsp), %ymm3, %ymm7
++        vpsrlq $60, %ymm5, %ymm8
++        vpsllq $4, %ymm5, %ymm5
++        vpor %ymm8, %ymm5, %ymm5
++        vpshufb 128(%rdx), %ymm6, %ymm6
++        vpsrlq $17, %ymm10, %ymm8
++        vpsllq $47, %ymm10, %ymm10
++        vpor %ymm8, %ymm10, %ymm10
++        vpsrlq $39, %ymm7, %ymm8
++        vpsllq $25, %ymm7, %ymm7
++        vpor %ymm8, %ymm7, %ymm7
++        vpsrlq $46, %ymm13, %ymm8
++        vpsllq $18, %ymm13, %ymm13
++        vpor %ymm8, %ymm13, %ymm13
++        vpandn %ymm10, %ymm6, %ymm8
++        vpxor %ymm5, %ymm8, %ymm8
++        vpxor 0(%rsi), %ymm8, %ymm8
++        vmovq 0(%rax), %xmm9
++        vpxor %ymm9, %ymm8, %ymm8
++        vmovdqa %ymm8, 0(%rdi)
++        vpandn %ymm7, %ymm10, %ymm9
++        vpxor %ymm6, %ymm9, %ymm9
++        vmovq 8(%rax), %xmm12
++        vpxor %ymm12, %ymm9, %ymm9
++        vmovdqa %ymm9, 32(%rdi)
++        vpandn %ymm13, %ymm7, %ymm12
++        vpxor %ymm10, %ymm12, %ymm12
++        vmovq 16(%rax), %xmm10
++        vpxor %ymm10, %ymm12, %ymm12
++        vmovdqa %ymm12, 64(%rdi)
++        vpandn %ymm5, %ymm13, %ymm10
++        vpxor %ymm7, %ymm10, %ymm10
++        vmovq 24(%rax), %xmm7
++        vpxor %ymm7, %ymm10, %ymm10
++        vmovdqa %ymm10, 96(%rdi)
++        vpunpcklqdq %ymm9, %ymm8, %ymm7
++        vpunpckhqdq %ymm9, %ymm8, %ymm8
++        vpunpcklqdq %ymm10, %ymm12, %ymm9
++        vpunpckhqdq %ymm10, %ymm12, %ymm12
++        vperm2i128 $0x31, %ymm9, %ymm7, %ymm7
++        vmovdqu %ymm7, 0(%r10)
++        vinserti128 $1, %xmm12, %ymm8, %ymm9
++        vmovdqu %ymm9, 0(%r9)
++        vperm2i128 $0x31, %ymm12, %ymm8, %ymm8
++        vmovdqu %ymm8, 0(%r8)
++        vpandn %ymm6, %ymm5, %ymm7
++        vpxor %ymm13, %ymm7, %ymm7
++        vmovq 32(%rax), %xmm8
++        vpxor %ymm8, %ymm7, %ymm7
++        vmovdqa %ymm7, 128(%rdi)
++        /* Output row 1. */
++        vpxor %ymm11, %ymm0, %ymm11
++        vpxor %ymm14, %ymm2, %ymm14
++        vpxor 96(%rsp), %ymm3, %ymm5
++        vpxor 288(%rsp), %ymm4, %ymm6
++        vpxor 416(%rsp), %ymm1, %ymm8
++        vpshufd $0xb1, %ymm5, %ymm5
++        vpshufb 64(%rdx), %ymm6, %ymm6
++        vpsrlq $57, %ymm11, %ymm9
++        vpsllq $7, %ymm11, %ymm11
++        vpor %ymm9, %ymm11, %ymm11
++        vpsrlq $15, %ymm8, %ymm9
++        vpsllq $49, %ymm8, %ymm8
++        vpor %ymm9, %ymm8, %ymm8
++        vpsrlq $63, %ymm14, %ymm9
++        vpsllq $1, %ymm14, %ymm14
++        vpor %ymm9, %ymm14, %ymm14
++        vpandn %ymm11, %ymm6, %ymm9
++        vpxor %ymm5, %ymm9, %ymm9
++        vmovq 40(%rax), %xmm10
++        vpxor %ymm10, %ymm9, %ymm9
++        vmovdqa %ymm9, 160(%rdi)
++        vpandn %ymm8, %ymm11, %ymm10
++        vpxor %ymm6, %ymm10, %ymm10
++        vmovq 48(%rax), %xmm12
++        vpxor %ymm12, %ymm10, %ymm10
++        vmovdqa %ymm10, 192(%rdi)
++        vpandn %ymm14, %ymm8, %ymm12
++        vpxor %ymm11, %ymm12, %ymm12
++        vmovq 56(%rax), %xmm11
++        vpxor %ymm11, %ymm12, %ymm12
++        vmovdqa %ymm12, 224(%rdi)
++        vpunpcklqdq %ymm9, %ymm7, %ymm11
++        vpunpckhqdq %ymm9, %ymm7, %ymm7
++        vpunpcklqdq %ymm12, %ymm10, %ymm9
++        vpunpckhqdq %ymm12, %ymm10, %ymm10
++        vperm2i128 $0x31, %ymm9, %ymm11, %ymm11
++        vmovdqu %ymm11, 32(%r10)
++        vinserti128 $1, %xmm10, %ymm7, %ymm9
++        vmovdqu %ymm9, 32(%r9)
++        vperm2i128 $0x31, %ymm10, %ymm7, %ymm7
++        vmovdqu %ymm7, 32(%r8)
++        vpandn %ymm5, %ymm14, %ymm7
++        vpxor %ymm8, %ymm7, %ymm7
++        vmovq 64(%rax), %xmm9
++        vpxor %ymm9, %ymm7, %ymm7
++        vmovdqa %ymm7, 256(%rdi)
++        vpandn %ymm6, %ymm5, %ymm8
++        vpxor %ymm14, %ymm8, %ymm8
++        vmovq 72(%rax), %xmm9
++        vpxor %ymm9, %ymm8, %ymm8
++        vmovdqa %ymm8, 288(%rdi)
++        /* Output row 2. */
++        vpxor 32(%rsp), %ymm1, %ymm5
++        vpxor 224(%rsp), %ymm2, %ymm6
++        vpxor 320(%rsp), %ymm3, %ymm9
++        vpxor 512(%rsp), %ymm4, %ymm10
++        vpxor 544(%rsp), %ymm0, %ymm11
++        vpsrlq $59, %ymm5, %ymm12
++        vpsllq $5, %ymm5, %ymm5
++        vpor %ymm12, %ymm5, %ymm5
++        vpsrlq $54, %ymm6, %ymm12
++        vpsllq $10, %ymm6, %ymm6
++        vpor %ymm12, %ymm6, %ymm6
++        vpsrlq $35, %ymm9, %ymm12
++        vpsllq $29, %ymm9, %ymm9
++        vpor %ymm12, %ymm9, %ymm9
++        vpsrlq $52, %ymm10, %ymm12
++        vpsllq $12, %ymm10, %ymm10
++        vpor %ymm12, %ymm10, %ymm10
++        vpsrlq $42, %ymm11, %ymm12
++        vpsllq $22, %ymm11, %ymm11
++        vpor %ymm12, %ymm11, %ymm11
++        vpandn %ymm9, %ymm6, %ymm12
++        vpxor %ymm5, %ymm12, %ymm12
++        vmovq 80(%rax), %xmm13
++        vpxor %ymm13, %ymm12, %ymm12
++        vmovdqa %ymm12, 320(%rdi)
++        vpandn %ymm10, %ymm9, %ymm13
++        vpxor %ymm6, %ymm13, %ymm13
++        vmovq 88(%rax), %xmm14
++        vpxor %ymm14, %ymm13, %ymm13
++        vmovdqa %ymm13, 352(%rdi)
++        vpunpcklqdq %ymm8, %ymm7, %ymm14
++        vpunpckhqdq %ymm8, %ymm7, %ymm7
++        vpunpcklqdq %ymm13, %ymm12, %ymm8
++        vpunpckhqdq %ymm13, %ymm12, %ymm12
++        vperm2i128 $0x31, %ymm8, %ymm14, %ymm14
++        vmovdqu %ymm14, 64(%r10)
++        vinserti128 $1, %xmm12, %ymm7, %ymm8
++        vmovdqu %ymm8, 64(%r9)
++        vperm2i128 $0x31, %ymm12, %ymm7, %ymm7
++        vmovdqu %ymm7, 64(%r8)
++        vpandn %ymm11, %ymm10, %ymm7
++        vpxor %ymm9, %ymm7, %ymm7
++        vmovq 96(%rax), %xmm12
++        vpxor %ymm12, %ymm7, %ymm7
++        vmovdqa %ymm7, 384(%rdi)
++        vpandn %ymm5, %ymm11, %ymm8
++        vpxor %ymm10, %ymm8, %ymm8
++        vmovq 104(%rax), %xmm12
++        vpxor %ymm12, %ymm8, %ymm8
++        vmovdqa %ymm8, 416(%rdi)
++        vpandn %ymm6, %ymm5, %ymm9
++        vpxor %ymm11, %ymm9, %ymm9
++        vmovq 112(%rax), %xmm12
++        vpxor %ymm12, %ymm9, %ymm9
++        vmovdqa %ymm9, 448(%rdi)
++        /* Output row 3. */
++        vpxor %ymm15, %ymm3, %ymm15
++        vpxor 128(%rsp), %ymm4, %ymm5
++        vpxor 160(%rsp), %ymm0, %ymm6
++        vpxor 608(%rsp), %ymm1, %ymm10
++        vpxor 448(%rsp), %ymm2, %ymm11
++        vpsrlq $33, %ymm5, %ymm12
++        vpsllq $31, %ymm5, %ymm5
++        vpor %ymm12, %ymm5, %ymm5
++        vpshufb 160(%rdx), %ymm6, %ymm6
++        vpsrlq $50, %ymm10, %ymm12
++        vpsllq $14, %ymm10, %ymm10
++        vpor %ymm12, %ymm10, %ymm10
++        vpsrlq $45, %ymm11, %ymm12
++        vpsllq $19, %ymm11, %ymm11
++        vpor %ymm12, %ymm11, %ymm11
++        vpsrlq $4, %ymm15, %ymm12
++        vpsllq $60, %ymm15, %ymm15
++        vpor %ymm12, %ymm15, %ymm15
++        vpandn %ymm10, %ymm6, %ymm12
++        vpxor %ymm5, %ymm12, %ymm12
++        vmovq 120(%rax), %xmm13
++        vpxor %ymm13, %ymm12, %ymm12
++        vmovdqa %ymm12, 480(%rdi)
++        vpunpcklqdq %ymm8, %ymm7, %ymm13
++        vpunpckhqdq %ymm8, %ymm7, %ymm7
++        vpunpcklqdq %ymm12, %ymm9, %ymm8
++        vpunpckhqdq %ymm12, %ymm9, %ymm9
++        vperm2i128 $0x31, %ymm8, %ymm13, %ymm13
++        vmovdqu %ymm13, 96(%r10)
++        vinserti128 $1, %xmm9, %ymm7, %ymm8
++        vmovdqu %ymm8, 96(%r9)
++        vperm2i128 $0x31, %ymm9, %ymm7, %ymm7
++        vmovdqu %ymm7, 96(%r8)
++        vpandn %ymm11, %ymm10, %ymm7
++        vpxor %ymm6, %ymm7, %ymm7
++        vmovq 128(%rax), %xmm12
++        vpxor %ymm12, %ymm7, %ymm7
++        vmovdqa %ymm7, 512(%rdi)
++        vpandn %ymm15, %ymm11, %ymm8
++        vpxor %ymm10, %ymm8, %ymm8
++        vmovdqa %ymm8, 544(%rdi)
++        vpandn %ymm5, %ymm15, %ymm9
++        vpxor %ymm11, %ymm9, %ymm9
++        vmovdqa %ymm9, 576(%rdi)
++        vpandn %ymm6, %ymm5, %ymm10
++        vpxor %ymm15, %ymm10, %ymm10
++        vmovdqa %ymm10, 608(%rdi)
++        vpunpcklqdq %ymm8, %ymm7, %ymm5
++        vpunpckhqdq %ymm8, %ymm7, %ymm7
++        vpunpcklqdq %ymm10, %ymm9, %ymm8
++        vpunpckhqdq %ymm10, %ymm9, %ymm9
++        vperm2i128 $0x31, %ymm8, %ymm5, %ymm5
++        vmovdqu %ymm5, 128(%r10)
++        vinserti128 $1, %xmm9, %ymm7, %ymm8
++        vmovdqu %ymm8, 128(%r9)
++        vperm2i128 $0x31, %ymm9, %ymm7, %ymm7
++        vmovdqu %ymm7, 128(%r8)
++        /* Output row 4. */
++        vpxor 64(%rsp), %ymm2, %ymm5
++        vpxor 256(%rsp), %ymm3, %ymm6
++        vpxor 352(%rsp), %ymm4, %ymm7
++        vpxor 384(%rsp), %ymm0, %ymm8
++        vpxor 576(%rsp), %ymm1, %ymm9
++        vpsrlq $62, %ymm5, %ymm0
++        vpsllq $2, %ymm5, %ymm5
++        vpor %ymm0, %ymm5, %ymm5
++        vpsrlq $5, %ymm6, %ymm0
++        vpsllq $59, %ymm6, %ymm6
++        vpor %ymm0, %ymm6, %ymm6
++        vpsrlq $21, %ymm7, %ymm0
++        vpsllq $43, %ymm7, %ymm7
++        vpor %ymm0, %ymm7, %ymm7
++        vpsrlq $19, %ymm8, %ymm0
++        vpsllq $45, %ymm8, %ymm8
++        vpor %ymm0, %ymm8, %ymm8
++        vpsrlq $58, %ymm9, %ymm0
++        vpsllq $6, %ymm9, %ymm9
++        vpor %ymm0, %ymm9, %ymm9
++        vpandn %ymm7, %ymm6, %ymm0
++        vpxor %ymm5, %ymm0, %ymm0
++        vmovdqa %ymm0, 640(%rdi)
++        vpandn %ymm8, %ymm7, %ymm1
++        vpxor %ymm6, %ymm1, %ymm1
++        vmovdqa %ymm1, 672(%rdi)
++        vpandn %ymm9, %ymm8, %ymm2
++        vpxor %ymm7, %ymm2, %ymm2
++        vmovdqa %ymm2, 704(%rdi)
++        vpandn %ymm5, %ymm9, %ymm3
++        vpxor %ymm8, %ymm3, %ymm3
++        vmovdqa %ymm3, 736(%rdi)
++        vmovhpd %xmm0, 160(%r9)
++        vextracti128 $1, %ymm0, %xmm0
++        vmovq %xmm0, 160(%r10)
++        vmovhpd %xmm0, 160(%r8)
++        vpandn %ymm6, %ymm5, %ymm0
++        vpxor %ymm9, %ymm0, %ymm0
++        vmovdqa %ymm0, 768(%rdi)
++        addq $704, %rsi  /* next quarter table (180 words on) */
++        movq 640(%rsp), %rcx
++        movq 648(%rsp), %r8
++        jmp Lcq_squeeze
++Lcq_done:
++        movq 736(%rsp), %rax
++        movq %r14, 0(%rax)
++        movq %r15, 8(%rax)
++        movq 712(%rsp), %rcx
++        movq %rcx, 16(%rax)
++        movq 720(%rsp), %r11
++        vzeroupper
++        movq %r11, %rsp
++        .cfi_def_cfa_register %rsp
++        popq %r15
++        .cfi_adjust_cfa_offset -8
++        popq %r14
++        .cfi_adjust_cfa_offset -8
++        popq %r13
++        .cfi_adjust_cfa_offset -8
++        popq %r12
++        .cfi_adjust_cfa_offset -8
++        popq %rbp
++        .cfi_adjust_cfa_offset -8
++        popq %rbx
++        .cfi_adjust_cfa_offset -8
++        retq
++        .cfi_endproc
++
++MLD_ASM_FN_SIZE(stream_coq)
++
++#endif
++
++#if defined(__ELF__)
++.section .note.GNU-stack,"",%progbits
++#endif
