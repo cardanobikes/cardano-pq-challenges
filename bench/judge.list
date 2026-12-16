@@ -1,3 +1,2 @@
-rec cardanobikes-fifth-state
-shift lisicky-shift
-c22k cardanobikes-fifth-state bench/variants/c22k.patch
+rec ramosn-mldsa44-stride
+tailD ramosn-mldsa44-stride bench/variants/tailD.patch
