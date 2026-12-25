@@ -5,6 +5,7 @@
 set -uo pipefail
 H=$(cd "$(dirname "$0")" && pwd); W=$PWD/jw; mkdir -p $W; cd $W
 lscpu | grep -E "Model name" | cut -c1-100
+if [ -d $H/slhmb ]; then (cd $H/slhmb && python3 gen.py > k.h && gcc -O2 -march=x86-64 -mtune=generic -mavx2 -msha -mbmi2 -I. mb.c -o /tmp/slhmb && /tmp/slhmb) || echo "mb failed"; fi
 git clone -q --depth 1 https://github.com/Ryun1/improve.blue up
 CH=${CH:-$(cat $H/challenge 2>/dev/null || echo mldsa44-verify)}
 C=$W/up/challenges/$CH
@@ -27,6 +28,6 @@ for i in 1 2; do seed=$((SH*1000+i))
     python3 -c "
 import json,sys
 d=json.load(open('$W/b_${n}_$seed.json')); m=d.get('metrics',d)
-print('judge seed $seed $n speedup', m.get('speedup'), 'guard', m.get('guard'), 'portable', m.get('portable_speedup'))" || { echo "bench $n seed $seed failed"; head -c 400 $W/b_${n}_$seed.json; }
+print('judge seed $seed $n speedup', m.get('speedup'), 'guard', m.get('guard'), 'portable', m.get('portable_speedup'), 'us', m.get('us_per_verify'), 'ref_us', m.get('reference_us_per_verify'))" || { echo "bench $n seed $seed failed"; head -c 400 $W/b_${n}_$seed.json; }
   done
 done

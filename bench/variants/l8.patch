@@ -1,0 +1,82 @@
+diff -ruN a/x86_64/verify.c b/x86_64/verify.c
+--- a/x86_64/verify.c	2026-12-25 15:35:44.455040582 -0600
++++ b/x86_64/verify.c	2026-12-25 15:35:44.458545494 -0600
+@@ -67,6 +67,10 @@
+     SLH_CQR(1, i);                                                                       \
+     SLH_CQR(2, i);                                                                       \
+     SLH_CQR(3, i);                                                                       \
++    SLH_CQR(4, i);                                                                       \
++    SLH_CQR(5, i);                                                                       \
++    SLH_CQR(6, i);                                                                       \
++    SLH_CQR(7, i);                                                                       \
+   } while (0)
+ /* The digest's A, B, C, D as words (low lane first). */
+ #define SLH_ABCD(L)                                                                      \
+@@ -127,9 +131,9 @@
+   const __m128i inc = _mm_set_epi32(0, 0, 0x10000, 0);
+   const __m128i pad = _mm_set_epi32(0, 0, 0x8000, 0);
+   uint8_t blk[SLH_LEN][64], d[SLH_LEN];
+-  unsigned order[SLH_LEN], left[4] = {0, 0, 0, 0}, n = 0, next = 0, v, i;
+-  int cur[4];
+-  __m128i M[4][4], K[4];
++  unsigned order[SLH_LEN], left[8] = {0}, n = 0, next = 0, v, i;
++  int cur[8];
++  __m128i M[8][4], K[8];
+   struct slh_adrs a = *wots;
+ 
+   memcpy(d, digit, sizeof d);
+@@ -163,23 +167,47 @@
+   SLH_LANE_LOAD(1);
+   SLH_LANE_LOAD(2);
+   SLH_LANE_LOAD(3);
++  SLH_LANE_LOAD(4);
++  SLH_LANE_LOAD(5);
++  SLH_LANE_LOAD(6);
++  SLH_LANE_LOAD(7);
+   _mm256_zeroupper();
+-  while ((cur[0] & cur[1] & cur[2] & cur[3]) >= 0 || cur[0] >= 0 || cur[1] >= 0 ||
+-         cur[2] >= 0 || cur[3] >= 0)
++  while (cur[0] >= 0 || cur[1] >= 0 || cur[2] >= 0 || cur[3] >= 0 || cur[4] >= 0 || cur[5] >= 0 || cur[6] >= 0 || cur[7] >= 0)
+   {
+-    __m128i s0[4], s1[4], s2[4], s3[4], a0, a1, a2, a3, c0, c1, c2, c3;
++    __m128i s0[4], s1[4], s2[4], s3[4], s4[4], s5[4], s6[4], s7[4];
++    __m128i a0, c0, a1, c1, a2, c2, a3, c3, a4, c4, a5, c5, a6, c6, a7, c7;
+     SLH_LANE_START(0);
+     SLH_LANE_START(1);
+     SLH_LANE_START(2);
+     SLH_LANE_START(3);
+-    SLH_C4(0); SLH_C4(1); SLH_C4(2); SLH_C4(3);
+-    SLH_C4(4); SLH_C4(5); SLH_C4(6); SLH_C4(7);
+-    SLH_C4(8); SLH_C4(9); SLH_C4(10); SLH_C4(11);
+-    SLH_C4(12); SLH_C4(13); SLH_C4(14); SLH_C4(15);
++    SLH_LANE_START(4);
++    SLH_LANE_START(5);
++    SLH_LANE_START(6);
++    SLH_LANE_START(7);
++    SLH_C4(0);
++    SLH_C4(1);
++    SLH_C4(2);
++    SLH_C4(3);
++    SLH_C4(4);
++    SLH_C4(5);
++    SLH_C4(6);
++    SLH_C4(7);
++    SLH_C4(8);
++    SLH_C4(9);
++    SLH_C4(10);
++    SLH_C4(11);
++    SLH_C4(12);
++    SLH_C4(13);
++    SLH_C4(14);
++    SLH_C4(15);
+     SLH_LANE_STEP(0);
+     SLH_LANE_STEP(1);
+     SLH_LANE_STEP(2);
+     SLH_LANE_STEP(3);
++    SLH_LANE_STEP(4);
++    SLH_LANE_STEP(5);
++    SLH_LANE_STEP(6);
++    SLH_LANE_STEP(7);
+   }
+ }
+ 
