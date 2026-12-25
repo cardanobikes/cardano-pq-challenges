@@ -1,2 +1,2 @@
-rec ramosn-mldsa44-stride
-tailD ramosn-mldsa44-stride bench/variants/tailD.patch
+rec cardanobikes-sha-lanes
+pre cardanobikes-sha-lanes bench/variants/shapre.patch
