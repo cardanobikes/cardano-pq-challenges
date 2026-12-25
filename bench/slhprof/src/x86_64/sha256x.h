@@ -217,6 +217,163 @@ static void slh_x4(const struct slh_mid *mid, const uint8_t *b0, const uint8_t *
   SLH_END(3, o3);
 }
 
+/* A WOTS chain step on blocks kept as message words (cardanobikes). Each
+ * lane's block becomes the next step's: the digest goes into words 5 to 9,
+ * the hash address (the high half of word 5) counts up, and the new words
+ * are stored as whole 16-byte rows, so the next step's loads forward from
+ * those stores. out[l] gets the digest's 16 bytes on every step. */
+#define SLH_WLOAD(L, w)                                                                  \
+  do                                                                                     \
+  {                                                                                      \
+    m##L[0] = _mm_load_si128((const __m128i *)(const void *)(w));                         \
+    m##L[1] = _mm_load_si128((const __m128i *)(const void *)((w) + 4));                   \
+    m##L[2] = _mm_load_si128((const __m128i *)(const void *)((w) + 8));                   \
+    m##L[3] = _mm_load_si128((const __m128i *)(const void *)((w) + 12));                  \
+    k##L = _mm_add_epi32(_mm_and_si128(m##L[1], keep_), inc_);                            \
+    a##L = mid->sabef;                                                                   \
+    c##L = mid->scdgh;                                                                   \
+  } while (0)
+
+#define SLH_WEND(L, w, out)                                                              \
+  do                                                                                     \
+  {                                                                                      \
+    __m128i ab_ = _mm_shuffle_epi32(_mm_add_epi32(a##L, mid->abef), 0x0b);               \
+    __m128i cd_ = _mm_shuffle_epi32(_mm_add_epi32(c##L, mid->cdgh), 0x0b);               \
+    __m128i d_ = _mm_unpacklo_epi64(ab_, cd_);                                           \
+    __m128i hi_ = _mm_srli_epi32(d_, 16), lo_ = _mm_slli_epi32(d_, 16);                  \
+    _mm_store_si128((__m128i *)(void *)((w) + 4),                                        \
+                    _mm_or_si128(k##L, _mm_or_si128(_mm_slli_si128(hi_, 4),              \
+                                                    _mm_slli_si128(lo_, 8))));           \
+    _mm_store_si128((__m128i *)(void *)((w) + 8),                                        \
+                    _mm_or_si128(pad_, _mm_or_si128(_mm_srli_si128(hi_, 12),             \
+                                                    _mm_srli_si128(lo_, 8))));           \
+    _mm_storeu_si128((__m128i *)(void *)(out), _mm_shuffle_epi8(d_, bs_));               \
+  } while (0)
+
+static void slh_x4w(const struct slh_mid *mid, uint32_t *w0, uint32_t *w1, uint32_t *w2,
+                    uint32_t *w3, uint8_t *o0, uint8_t *o1, uint8_t *o2, uint8_t *o3)
+{
+  const __m128i bs_ = SLH_BSWAP;
+  const __m128i keep_ = _mm_set_epi32(0, 0, (int)0xffff0000u, -1);
+  const __m128i inc_ = _mm_set_epi32(0, 0, 0x10000, 0);
+  const __m128i pad_ = _mm_set_epi32(0, 0, 0x8000, 0);
+  __m128i k0, k1, k2, k3, m0[4], m1[4], m2[4], m3[4], a0, a1, a2, a3, c0, c1, c2, c3;
+  _mm256_zeroupper();
+  SLH_WLOAD(0, w0);
+  SLH_WLOAD(1, w1);
+  SLH_WLOAD(2, w2);
+  SLH_WLOAD(3, w3);
+  {
+    const __m128i kw_ = SLH_KW(1);
+    SLH_QR(0, 1);
+    SLH_QR(1, 1);
+    SLH_QR(2, 1);
+    SLH_QR(3, 1);
+  }
+  {
+    const __m128i kw_ = SLH_KW(2);
+    SLH_QR(0, 2);
+    SLH_QR(1, 2);
+    SLH_QR(2, 2);
+    SLH_QR(3, 2);
+  }
+  {
+    const __m128i kw_ = SLH_KW(3);
+    SLH_QR(0, 3);
+    SLH_QR(1, 3);
+    SLH_QR(2, 3);
+    SLH_QR(3, 3);
+  }
+  {
+    const __m128i kw_ = SLH_KW(4);
+    SLH_QR(0, 4);
+    SLH_QR(1, 4);
+    SLH_QR(2, 4);
+    SLH_QR(3, 4);
+  }
+  {
+    const __m128i kw_ = SLH_KW(5);
+    SLH_QR(0, 5);
+    SLH_QR(1, 5);
+    SLH_QR(2, 5);
+    SLH_QR(3, 5);
+  }
+  {
+    const __m128i kw_ = SLH_KW(6);
+    SLH_QR(0, 6);
+    SLH_QR(1, 6);
+    SLH_QR(2, 6);
+    SLH_QR(3, 6);
+  }
+  {
+    const __m128i kw_ = SLH_KW(7);
+    SLH_QR(0, 7);
+    SLH_QR(1, 7);
+    SLH_QR(2, 7);
+    SLH_QR(3, 7);
+  }
+  {
+    const __m128i kw_ = SLH_KW(8);
+    SLH_QR(0, 8);
+    SLH_QR(1, 8);
+    SLH_QR(2, 8);
+    SLH_QR(3, 8);
+  }
+  {
+    const __m128i kw_ = SLH_KW(9);
+    SLH_QR(0, 9);
+    SLH_QR(1, 9);
+    SLH_QR(2, 9);
+    SLH_QR(3, 9);
+  }
+  {
+    const __m128i kw_ = SLH_KW(10);
+    SLH_QR(0, 10);
+    SLH_QR(1, 10);
+    SLH_QR(2, 10);
+    SLH_QR(3, 10);
+  }
+  {
+    const __m128i kw_ = SLH_KW(11);
+    SLH_QR(0, 11);
+    SLH_QR(1, 11);
+    SLH_QR(2, 11);
+    SLH_QR(3, 11);
+  }
+  {
+    const __m128i kw_ = SLH_KW(12);
+    SLH_QR(0, 12);
+    SLH_QR(1, 12);
+    SLH_QR(2, 12);
+    SLH_QR(3, 12);
+  }
+  {
+    const __m128i kw_ = SLH_KW(13);
+    SLH_QR(0, 13);
+    SLH_QR(1, 13);
+    SLH_QR(2, 13);
+    SLH_QR(3, 13);
+  }
+  {
+    const __m128i kw_ = SLH_KW(14);
+    SLH_QR(0, 14);
+    SLH_QR(1, 14);
+    SLH_QR(2, 14);
+    SLH_QR(3, 14);
+  }
+  {
+    const __m128i kw_ = SLH_KW(15);
+    SLH_QR(0, 15);
+    SLH_QR(1, 15);
+    SLH_QR(2, 15);
+    SLH_QR(3, 15);
+  }
+  SLH_WEND(0, w0, o0);
+  SLH_WEND(1, w1, o1);
+  SLH_WEND(2, w2, o2);
+  SLH_WEND(3, w3, o3);
+}
+
 static void slh_x2(const struct slh_mid *mid, const uint8_t *b0, const uint8_t *b1,
                    uint8_t *o0, uint8_t *o1)
 {
