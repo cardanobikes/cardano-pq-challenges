@@ -1,3 +1,3 @@
 rec cardanobikes-sha-lanes
-pre cardanobikes-sha-lanes bench/variants/shapre.patch
+wrd cardanobikes-sha-lanes bench/variants/wrd.patch
 mem cardanobikes-sha-lanes bench/variants/mem.patch
