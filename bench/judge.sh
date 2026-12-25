@@ -11,6 +11,7 @@ CH=${CH:-$(cat $H/challenge 2>/dev/null || echo mldsa44-verify)}
 C=$W/up/challenges/$CH
 echo "challenge $CH"
 (cd $C && ./setup.sh > $W/setup.json 2> $W/setup.err) || { tail -5 $W/setup.err; cat $W/setup.json; exit 1; }
+[ -x $H/slhprof/run.sh ] && $H/slhprof/run.sh $C
 names=()
 while read -r n sub over; do
   [ -z "$n" ] && continue
