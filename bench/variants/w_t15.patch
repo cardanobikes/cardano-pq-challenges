@@ -1,0 +1,496 @@
+diff -ruN a/x86_64/sha256x.h b/x86_64/sha256x.h
+--- a/x86_64/sha256x.h	2026-12-25 16:25:56.533528692 -0600
++++ b/x86_64/sha256x.h	2026-12-25 20:11:52.590472303 -0600
+@@ -250,7 +250,318 @@
+     _mm_storeu_si128((__m128i *)(void *)(out), _mm_shuffle_epi8(d_, bs_));               \
+   } while (0)
+ 
+-static void slh_x4w(const struct slh_mid *mid, uint32_t *w0, uint32_t *w1, uint32_t *w2,
++/* 5 chain steps at once on word-form blocks, as slh_x4w (cardanobikes). */
++static void slh_x5w(const struct slh_mid *mid, uint32_t *w0, uint32_t *w1, uint32_t *w2, uint32_t *w3, uint32_t *w4, uint8_t *o0, uint8_t *o1, uint8_t *o2, uint8_t *o3, uint8_t *o4)
++{
++  const __m128i bs_ = SLH_BSWAP;
++  const __m128i keep_ = _mm_set_epi32(0, 0, (int)0xffff0000u, -1);
++  const __m128i inc_ = _mm_set_epi32(0, 0, 0x10000, 0);
++  const __m128i pad_ = _mm_set_epi32(0, 0, 0x8000, 0);
++  __m128i w;
++  __m128i m0[4], a0, c0, k0;
++  __m128i m1[4], a1, c1, k1;
++  __m128i m2[4], a2, c2, k2;
++  __m128i m3[4], a3, c3, k3;
++  __m128i m4[4], a4, c4, k4;
++  _mm256_zeroupper();
++  SLH_WLOAD(0, w0);
++  SLH_WLOAD(1, w1);
++  SLH_WLOAD(2, w2);
++  SLH_WLOAD(3, w3);
++  SLH_WLOAD(4, w4);
++  w = _mm_add_epi32(m0[1], SLH_KW(1));
++  c0 = pqv_sha256rnds2(c0, a0, w);
++  a0 = pqv_sha256rnds2(a0, c0, _mm_shuffle_epi32(w, 0x0e));
++  w = _mm_add_epi32(m1[1], SLH_KW(1));
++  c1 = pqv_sha256rnds2(c1, a1, w);
++  a1 = pqv_sha256rnds2(a1, c1, _mm_shuffle_epi32(w, 0x0e));
++  w = _mm_add_epi32(m2[1], SLH_KW(1));
++  c2 = pqv_sha256rnds2(c2, a2, w);
++  a2 = pqv_sha256rnds2(a2, c2, _mm_shuffle_epi32(w, 0x0e));
++  w = _mm_add_epi32(m3[1], SLH_KW(1));
++  c3 = pqv_sha256rnds2(c3, a3, w);
++  a3 = pqv_sha256rnds2(a3, c3, _mm_shuffle_epi32(w, 0x0e));
++  w = _mm_add_epi32(m4[1], SLH_KW(1));
++  c4 = pqv_sha256rnds2(c4, a4, w);
++  a4 = pqv_sha256rnds2(a4, c4, _mm_shuffle_epi32(w, 0x0e));
++  w = _mm_add_epi32(m0[2], SLH_KW(2));
++  c0 = pqv_sha256rnds2(c0, a0, w);
++  a0 = pqv_sha256rnds2(a0, c0, _mm_shuffle_epi32(w, 0x0e));
++  w = _mm_add_epi32(m1[2], SLH_KW(2));
++  c1 = pqv_sha256rnds2(c1, a1, w);
++  a1 = pqv_sha256rnds2(a1, c1, _mm_shuffle_epi32(w, 0x0e));
++  w = _mm_add_epi32(m2[2], SLH_KW(2));
++  c2 = pqv_sha256rnds2(c2, a2, w);
++  a2 = pqv_sha256rnds2(a2, c2, _mm_shuffle_epi32(w, 0x0e));
++  w = _mm_add_epi32(m3[2], SLH_KW(2));
++  c3 = pqv_sha256rnds2(c3, a3, w);
++  a3 = pqv_sha256rnds2(a3, c3, _mm_shuffle_epi32(w, 0x0e));
++  w = _mm_add_epi32(m4[2], SLH_KW(2));
++  c4 = pqv_sha256rnds2(c4, a4, w);
++  a4 = pqv_sha256rnds2(a4, c4, _mm_shuffle_epi32(w, 0x0e));
++  w = _mm_add_epi32(m0[3], SLH_KW(3));
++  c0 = pqv_sha256rnds2(c0, a0, w);
++  a0 = pqv_sha256rnds2(a0, c0, _mm_shuffle_epi32(w, 0x0e));
++  w = _mm_add_epi32(m1[3], SLH_KW(3));
++  c1 = pqv_sha256rnds2(c1, a1, w);
++  a1 = pqv_sha256rnds2(a1, c1, _mm_shuffle_epi32(w, 0x0e));
++  w = _mm_add_epi32(m2[3], SLH_KW(3));
++  c2 = pqv_sha256rnds2(c2, a2, w);
++  a2 = pqv_sha256rnds2(a2, c2, _mm_shuffle_epi32(w, 0x0e));
++  w = _mm_add_epi32(m3[3], SLH_KW(3));
++  c3 = pqv_sha256rnds2(c3, a3, w);
++  a3 = pqv_sha256rnds2(a3, c3, _mm_shuffle_epi32(w, 0x0e));
++  w = _mm_add_epi32(m4[3], SLH_KW(3));
++  c4 = pqv_sha256rnds2(c4, a4, w);
++  a4 = pqv_sha256rnds2(a4, c4, _mm_shuffle_epi32(w, 0x0e));
++  m0[0] = pqv_sha256msg2(_mm_add_epi32(pqv_sha256msg1(m0[0], m0[1]), _mm_alignr_epi8(m0[3], m0[2], 4)), m0[3]);
++  w = _mm_add_epi32(m0[0], SLH_KW(4));
++  c0 = pqv_sha256rnds2(c0, a0, w);
++  a0 = pqv_sha256rnds2(a0, c0, _mm_shuffle_epi32(w, 0x0e));
++  m1[0] = pqv_sha256msg2(_mm_add_epi32(pqv_sha256msg1(m1[0], m1[1]), _mm_alignr_epi8(m1[3], m1[2], 4)), m1[3]);
++  w = _mm_add_epi32(m1[0], SLH_KW(4));
++  c1 = pqv_sha256rnds2(c1, a1, w);
++  a1 = pqv_sha256rnds2(a1, c1, _mm_shuffle_epi32(w, 0x0e));
++  m2[0] = pqv_sha256msg2(_mm_add_epi32(pqv_sha256msg1(m2[0], m2[1]), _mm_alignr_epi8(m2[3], m2[2], 4)), m2[3]);
++  w = _mm_add_epi32(m2[0], SLH_KW(4));
++  c2 = pqv_sha256rnds2(c2, a2, w);
++  a2 = pqv_sha256rnds2(a2, c2, _mm_shuffle_epi32(w, 0x0e));
++  m3[0] = pqv_sha256msg2(_mm_add_epi32(pqv_sha256msg1(m3[0], m3[1]), _mm_alignr_epi8(m3[3], m3[2], 4)), m3[3]);
++  w = _mm_add_epi32(m3[0], SLH_KW(4));
++  c3 = pqv_sha256rnds2(c3, a3, w);
++  a3 = pqv_sha256rnds2(a3, c3, _mm_shuffle_epi32(w, 0x0e));
++  m4[0] = pqv_sha256msg2(_mm_add_epi32(pqv_sha256msg1(m4[0], m4[1]), _mm_alignr_epi8(m4[3], m4[2], 4)), m4[3]);
++  w = _mm_add_epi32(m4[0], SLH_KW(4));
++  c4 = pqv_sha256rnds2(c4, a4, w);
++  a4 = pqv_sha256rnds2(a4, c4, _mm_shuffle_epi32(w, 0x0e));
++  m0[1] = pqv_sha256msg2(_mm_add_epi32(pqv_sha256msg1(m0[1], m0[2]), _mm_alignr_epi8(m0[0], m0[3], 4)), m0[0]);
++  w = _mm_add_epi32(m0[1], SLH_KW(5));
++  c0 = pqv_sha256rnds2(c0, a0, w);
++  a0 = pqv_sha256rnds2(a0, c0, _mm_shuffle_epi32(w, 0x0e));
++  m1[1] = pqv_sha256msg2(_mm_add_epi32(pqv_sha256msg1(m1[1], m1[2]), _mm_alignr_epi8(m1[0], m1[3], 4)), m1[0]);
++  w = _mm_add_epi32(m1[1], SLH_KW(5));
++  c1 = pqv_sha256rnds2(c1, a1, w);
++  a1 = pqv_sha256rnds2(a1, c1, _mm_shuffle_epi32(w, 0x0e));
++  m2[1] = pqv_sha256msg2(_mm_add_epi32(pqv_sha256msg1(m2[1], m2[2]), _mm_alignr_epi8(m2[0], m2[3], 4)), m2[0]);
++  w = _mm_add_epi32(m2[1], SLH_KW(5));
++  c2 = pqv_sha256rnds2(c2, a2, w);
++  a2 = pqv_sha256rnds2(a2, c2, _mm_shuffle_epi32(w, 0x0e));
++  m3[1] = pqv_sha256msg2(_mm_add_epi32(pqv_sha256msg1(m3[1], m3[2]), _mm_alignr_epi8(m3[0], m3[3], 4)), m3[0]);
++  w = _mm_add_epi32(m3[1], SLH_KW(5));
++  c3 = pqv_sha256rnds2(c3, a3, w);
++  a3 = pqv_sha256rnds2(a3, c3, _mm_shuffle_epi32(w, 0x0e));
++  m4[1] = pqv_sha256msg2(_mm_add_epi32(pqv_sha256msg1(m4[1], m4[2]), _mm_alignr_epi8(m4[0], m4[3], 4)), m4[0]);
++  w = _mm_add_epi32(m4[1], SLH_KW(5));
++  c4 = pqv_sha256rnds2(c4, a4, w);
++  a4 = pqv_sha256rnds2(a4, c4, _mm_shuffle_epi32(w, 0x0e));
++  m0[2] = pqv_sha256msg2(_mm_add_epi32(pqv_sha256msg1(m0[2], m0[3]), _mm_alignr_epi8(m0[1], m0[0], 4)), m0[1]);
++  w = _mm_add_epi32(m0[2], SLH_KW(6));
++  c0 = pqv_sha256rnds2(c0, a0, w);
++  a0 = pqv_sha256rnds2(a0, c0, _mm_shuffle_epi32(w, 0x0e));
++  m1[2] = pqv_sha256msg2(_mm_add_epi32(pqv_sha256msg1(m1[2], m1[3]), _mm_alignr_epi8(m1[1], m1[0], 4)), m1[1]);
++  w = _mm_add_epi32(m1[2], SLH_KW(6));
++  c1 = pqv_sha256rnds2(c1, a1, w);
++  a1 = pqv_sha256rnds2(a1, c1, _mm_shuffle_epi32(w, 0x0e));
++  m2[2] = pqv_sha256msg2(_mm_add_epi32(pqv_sha256msg1(m2[2], m2[3]), _mm_alignr_epi8(m2[1], m2[0], 4)), m2[1]);
++  w = _mm_add_epi32(m2[2], SLH_KW(6));
++  c2 = pqv_sha256rnds2(c2, a2, w);
++  a2 = pqv_sha256rnds2(a2, c2, _mm_shuffle_epi32(w, 0x0e));
++  m3[2] = pqv_sha256msg2(_mm_add_epi32(pqv_sha256msg1(m3[2], m3[3]), _mm_alignr_epi8(m3[1], m3[0], 4)), m3[1]);
++  w = _mm_add_epi32(m3[2], SLH_KW(6));
++  c3 = pqv_sha256rnds2(c3, a3, w);
++  a3 = pqv_sha256rnds2(a3, c3, _mm_shuffle_epi32(w, 0x0e));
++  m4[2] = pqv_sha256msg2(_mm_add_epi32(pqv_sha256msg1(m4[2], m4[3]), _mm_alignr_epi8(m4[1], m4[0], 4)), m4[1]);
++  w = _mm_add_epi32(m4[2], SLH_KW(6));
++  c4 = pqv_sha256rnds2(c4, a4, w);
++  a4 = pqv_sha256rnds2(a4, c4, _mm_shuffle_epi32(w, 0x0e));
++  m0[3] = pqv_sha256msg2(_mm_add_epi32(pqv_sha256msg1(m0[3], m0[0]), _mm_alignr_epi8(m0[2], m0[1], 4)), m0[2]);
++  w = _mm_add_epi32(m0[3], SLH_KW(7));
++  c0 = pqv_sha256rnds2(c0, a0, w);
++  a0 = pqv_sha256rnds2(a0, c0, _mm_shuffle_epi32(w, 0x0e));
++  m1[3] = pqv_sha256msg2(_mm_add_epi32(pqv_sha256msg1(m1[3], m1[0]), _mm_alignr_epi8(m1[2], m1[1], 4)), m1[2]);
++  w = _mm_add_epi32(m1[3], SLH_KW(7));
++  c1 = pqv_sha256rnds2(c1, a1, w);
++  a1 = pqv_sha256rnds2(a1, c1, _mm_shuffle_epi32(w, 0x0e));
++  m2[3] = pqv_sha256msg2(_mm_add_epi32(pqv_sha256msg1(m2[3], m2[0]), _mm_alignr_epi8(m2[2], m2[1], 4)), m2[2]);
++  w = _mm_add_epi32(m2[3], SLH_KW(7));
++  c2 = pqv_sha256rnds2(c2, a2, w);
++  a2 = pqv_sha256rnds2(a2, c2, _mm_shuffle_epi32(w, 0x0e));
++  m3[3] = pqv_sha256msg2(_mm_add_epi32(pqv_sha256msg1(m3[3], m3[0]), _mm_alignr_epi8(m3[2], m3[1], 4)), m3[2]);
++  w = _mm_add_epi32(m3[3], SLH_KW(7));
++  c3 = pqv_sha256rnds2(c3, a3, w);
++  a3 = pqv_sha256rnds2(a3, c3, _mm_shuffle_epi32(w, 0x0e));
++  m4[3] = pqv_sha256msg2(_mm_add_epi32(pqv_sha256msg1(m4[3], m4[0]), _mm_alignr_epi8(m4[2], m4[1], 4)), m4[2]);
++  w = _mm_add_epi32(m4[3], SLH_KW(7));
++  c4 = pqv_sha256rnds2(c4, a4, w);
++  a4 = pqv_sha256rnds2(a4, c4, _mm_shuffle_epi32(w, 0x0e));
++  m0[0] = pqv_sha256msg2(_mm_add_epi32(pqv_sha256msg1(m0[0], m0[1]), _mm_alignr_epi8(m0[3], m0[2], 4)), m0[3]);
++  w = _mm_add_epi32(m0[0], SLH_KW(8));
++  c0 = pqv_sha256rnds2(c0, a0, w);
++  a0 = pqv_sha256rnds2(a0, c0, _mm_shuffle_epi32(w, 0x0e));
++  m1[0] = pqv_sha256msg2(_mm_add_epi32(pqv_sha256msg1(m1[0], m1[1]), _mm_alignr_epi8(m1[3], m1[2], 4)), m1[3]);
++  w = _mm_add_epi32(m1[0], SLH_KW(8));
++  c1 = pqv_sha256rnds2(c1, a1, w);
++  a1 = pqv_sha256rnds2(a1, c1, _mm_shuffle_epi32(w, 0x0e));
++  m2[0] = pqv_sha256msg2(_mm_add_epi32(pqv_sha256msg1(m2[0], m2[1]), _mm_alignr_epi8(m2[3], m2[2], 4)), m2[3]);
++  w = _mm_add_epi32(m2[0], SLH_KW(8));
++  c2 = pqv_sha256rnds2(c2, a2, w);
++  a2 = pqv_sha256rnds2(a2, c2, _mm_shuffle_epi32(w, 0x0e));
++  m3[0] = pqv_sha256msg2(_mm_add_epi32(pqv_sha256msg1(m3[0], m3[1]), _mm_alignr_epi8(m3[3], m3[2], 4)), m3[3]);
++  w = _mm_add_epi32(m3[0], SLH_KW(8));
++  c3 = pqv_sha256rnds2(c3, a3, w);
++  a3 = pqv_sha256rnds2(a3, c3, _mm_shuffle_epi32(w, 0x0e));
++  m4[0] = pqv_sha256msg2(_mm_add_epi32(pqv_sha256msg1(m4[0], m4[1]), _mm_alignr_epi8(m4[3], m4[2], 4)), m4[3]);
++  w = _mm_add_epi32(m4[0], SLH_KW(8));
++  c4 = pqv_sha256rnds2(c4, a4, w);
++  a4 = pqv_sha256rnds2(a4, c4, _mm_shuffle_epi32(w, 0x0e));
++  m0[1] = pqv_sha256msg2(_mm_add_epi32(pqv_sha256msg1(m0[1], m0[2]), _mm_alignr_epi8(m0[0], m0[3], 4)), m0[0]);
++  w = _mm_add_epi32(m0[1], SLH_KW(9));
++  c0 = pqv_sha256rnds2(c0, a0, w);
++  a0 = pqv_sha256rnds2(a0, c0, _mm_shuffle_epi32(w, 0x0e));
++  m1[1] = pqv_sha256msg2(_mm_add_epi32(pqv_sha256msg1(m1[1], m1[2]), _mm_alignr_epi8(m1[0], m1[3], 4)), m1[0]);
++  w = _mm_add_epi32(m1[1], SLH_KW(9));
++  c1 = pqv_sha256rnds2(c1, a1, w);
++  a1 = pqv_sha256rnds2(a1, c1, _mm_shuffle_epi32(w, 0x0e));
++  m2[1] = pqv_sha256msg2(_mm_add_epi32(pqv_sha256msg1(m2[1], m2[2]), _mm_alignr_epi8(m2[0], m2[3], 4)), m2[0]);
++  w = _mm_add_epi32(m2[1], SLH_KW(9));
++  c2 = pqv_sha256rnds2(c2, a2, w);
++  a2 = pqv_sha256rnds2(a2, c2, _mm_shuffle_epi32(w, 0x0e));
++  m3[1] = pqv_sha256msg2(_mm_add_epi32(pqv_sha256msg1(m3[1], m3[2]), _mm_alignr_epi8(m3[0], m3[3], 4)), m3[0]);
++  w = _mm_add_epi32(m3[1], SLH_KW(9));
++  c3 = pqv_sha256rnds2(c3, a3, w);
++  a3 = pqv_sha256rnds2(a3, c3, _mm_shuffle_epi32(w, 0x0e));
++  m4[1] = pqv_sha256msg2(_mm_add_epi32(pqv_sha256msg1(m4[1], m4[2]), _mm_alignr_epi8(m4[0], m4[3], 4)), m4[0]);
++  w = _mm_add_epi32(m4[1], SLH_KW(9));
++  c4 = pqv_sha256rnds2(c4, a4, w);
++  a4 = pqv_sha256rnds2(a4, c4, _mm_shuffle_epi32(w, 0x0e));
++  m0[2] = pqv_sha256msg2(_mm_add_epi32(pqv_sha256msg1(m0[2], m0[3]), _mm_alignr_epi8(m0[1], m0[0], 4)), m0[1]);
++  w = _mm_add_epi32(m0[2], SLH_KW(10));
++  c0 = pqv_sha256rnds2(c0, a0, w);
++  a0 = pqv_sha256rnds2(a0, c0, _mm_shuffle_epi32(w, 0x0e));
++  m1[2] = pqv_sha256msg2(_mm_add_epi32(pqv_sha256msg1(m1[2], m1[3]), _mm_alignr_epi8(m1[1], m1[0], 4)), m1[1]);
++  w = _mm_add_epi32(m1[2], SLH_KW(10));
++  c1 = pqv_sha256rnds2(c1, a1, w);
++  a1 = pqv_sha256rnds2(a1, c1, _mm_shuffle_epi32(w, 0x0e));
++  m2[2] = pqv_sha256msg2(_mm_add_epi32(pqv_sha256msg1(m2[2], m2[3]), _mm_alignr_epi8(m2[1], m2[0], 4)), m2[1]);
++  w = _mm_add_epi32(m2[2], SLH_KW(10));
++  c2 = pqv_sha256rnds2(c2, a2, w);
++  a2 = pqv_sha256rnds2(a2, c2, _mm_shuffle_epi32(w, 0x0e));
++  m3[2] = pqv_sha256msg2(_mm_add_epi32(pqv_sha256msg1(m3[2], m3[3]), _mm_alignr_epi8(m3[1], m3[0], 4)), m3[1]);
++  w = _mm_add_epi32(m3[2], SLH_KW(10));
++  c3 = pqv_sha256rnds2(c3, a3, w);
++  a3 = pqv_sha256rnds2(a3, c3, _mm_shuffle_epi32(w, 0x0e));
++  m4[2] = pqv_sha256msg2(_mm_add_epi32(pqv_sha256msg1(m4[2], m4[3]), _mm_alignr_epi8(m4[1], m4[0], 4)), m4[1]);
++  w = _mm_add_epi32(m4[2], SLH_KW(10));
++  c4 = pqv_sha256rnds2(c4, a4, w);
++  a4 = pqv_sha256rnds2(a4, c4, _mm_shuffle_epi32(w, 0x0e));
++  m0[3] = pqv_sha256msg2(_mm_add_epi32(pqv_sha256msg1(m0[3], m0[0]), _mm_alignr_epi8(m0[2], m0[1], 4)), m0[2]);
++  w = _mm_add_epi32(m0[3], SLH_KW(11));
++  c0 = pqv_sha256rnds2(c0, a0, w);
++  a0 = pqv_sha256rnds2(a0, c0, _mm_shuffle_epi32(w, 0x0e));
++  m1[3] = pqv_sha256msg2(_mm_add_epi32(pqv_sha256msg1(m1[3], m1[0]), _mm_alignr_epi8(m1[2], m1[1], 4)), m1[2]);
++  w = _mm_add_epi32(m1[3], SLH_KW(11));
++  c1 = pqv_sha256rnds2(c1, a1, w);
++  a1 = pqv_sha256rnds2(a1, c1, _mm_shuffle_epi32(w, 0x0e));
++  m2[3] = pqv_sha256msg2(_mm_add_epi32(pqv_sha256msg1(m2[3], m2[0]), _mm_alignr_epi8(m2[2], m2[1], 4)), m2[2]);
++  w = _mm_add_epi32(m2[3], SLH_KW(11));
++  c2 = pqv_sha256rnds2(c2, a2, w);
++  a2 = pqv_sha256rnds2(a2, c2, _mm_shuffle_epi32(w, 0x0e));
++  m3[3] = pqv_sha256msg2(_mm_add_epi32(pqv_sha256msg1(m3[3], m3[0]), _mm_alignr_epi8(m3[2], m3[1], 4)), m3[2]);
++  w = _mm_add_epi32(m3[3], SLH_KW(11));
++  c3 = pqv_sha256rnds2(c3, a3, w);
++  a3 = pqv_sha256rnds2(a3, c3, _mm_shuffle_epi32(w, 0x0e));
++  m4[3] = pqv_sha256msg2(_mm_add_epi32(pqv_sha256msg1(m4[3], m4[0]), _mm_alignr_epi8(m4[2], m4[1], 4)), m4[2]);
++  w = _mm_add_epi32(m4[3], SLH_KW(11));
++  c4 = pqv_sha256rnds2(c4, a4, w);
++  a4 = pqv_sha256rnds2(a4, c4, _mm_shuffle_epi32(w, 0x0e));
++  m0[0] = pqv_sha256msg2(_mm_add_epi32(pqv_sha256msg1(m0[0], m0[1]), _mm_alignr_epi8(m0[3], m0[2], 4)), m0[3]);
++  w = _mm_add_epi32(m0[0], SLH_KW(12));
++  c0 = pqv_sha256rnds2(c0, a0, w);
++  a0 = pqv_sha256rnds2(a0, c0, _mm_shuffle_epi32(w, 0x0e));
++  m1[0] = pqv_sha256msg2(_mm_add_epi32(pqv_sha256msg1(m1[0], m1[1]), _mm_alignr_epi8(m1[3], m1[2], 4)), m1[3]);
++  w = _mm_add_epi32(m1[0], SLH_KW(12));
++  c1 = pqv_sha256rnds2(c1, a1, w);
++  a1 = pqv_sha256rnds2(a1, c1, _mm_shuffle_epi32(w, 0x0e));
++  m2[0] = pqv_sha256msg2(_mm_add_epi32(pqv_sha256msg1(m2[0], m2[1]), _mm_alignr_epi8(m2[3], m2[2], 4)), m2[3]);
++  w = _mm_add_epi32(m2[0], SLH_KW(12));
++  c2 = pqv_sha256rnds2(c2, a2, w);
++  a2 = pqv_sha256rnds2(a2, c2, _mm_shuffle_epi32(w, 0x0e));
++  m3[0] = pqv_sha256msg2(_mm_add_epi32(pqv_sha256msg1(m3[0], m3[1]), _mm_alignr_epi8(m3[3], m3[2], 4)), m3[3]);
++  w = _mm_add_epi32(m3[0], SLH_KW(12));
++  c3 = pqv_sha256rnds2(c3, a3, w);
++  a3 = pqv_sha256rnds2(a3, c3, _mm_shuffle_epi32(w, 0x0e));
++  m4[0] = pqv_sha256msg2(_mm_add_epi32(pqv_sha256msg1(m4[0], m4[1]), _mm_alignr_epi8(m4[3], m4[2], 4)), m4[3]);
++  w = _mm_add_epi32(m4[0], SLH_KW(12));
++  c4 = pqv_sha256rnds2(c4, a4, w);
++  a4 = pqv_sha256rnds2(a4, c4, _mm_shuffle_epi32(w, 0x0e));
++  m0[1] = pqv_sha256msg2(_mm_add_epi32(pqv_sha256msg1(m0[1], m0[2]), _mm_alignr_epi8(m0[0], m0[3], 4)), m0[0]);
++  w = _mm_add_epi32(m0[1], SLH_KW(13));
++  c0 = pqv_sha256rnds2(c0, a0, w);
++  a0 = pqv_sha256rnds2(a0, c0, _mm_shuffle_epi32(w, 0x0e));
++  m1[1] = pqv_sha256msg2(_mm_add_epi32(pqv_sha256msg1(m1[1], m1[2]), _mm_alignr_epi8(m1[0], m1[3], 4)), m1[0]);
++  w = _mm_add_epi32(m1[1], SLH_KW(13));
++  c1 = pqv_sha256rnds2(c1, a1, w);
++  a1 = pqv_sha256rnds2(a1, c1, _mm_shuffle_epi32(w, 0x0e));
++  m2[1] = pqv_sha256msg2(_mm_add_epi32(pqv_sha256msg1(m2[1], m2[2]), _mm_alignr_epi8(m2[0], m2[3], 4)), m2[0]);
++  w = _mm_add_epi32(m2[1], SLH_KW(13));
++  c2 = pqv_sha256rnds2(c2, a2, w);
++  a2 = pqv_sha256rnds2(a2, c2, _mm_shuffle_epi32(w, 0x0e));
++  m3[1] = pqv_sha256msg2(_mm_add_epi32(pqv_sha256msg1(m3[1], m3[2]), _mm_alignr_epi8(m3[0], m3[3], 4)), m3[0]);
++  w = _mm_add_epi32(m3[1], SLH_KW(13));
++  c3 = pqv_sha256rnds2(c3, a3, w);
++  a3 = pqv_sha256rnds2(a3, c3, _mm_shuffle_epi32(w, 0x0e));
++  m4[1] = pqv_sha256msg2(_mm_add_epi32(pqv_sha256msg1(m4[1], m4[2]), _mm_alignr_epi8(m4[0], m4[3], 4)), m4[0]);
++  w = _mm_add_epi32(m4[1], SLH_KW(13));
++  c4 = pqv_sha256rnds2(c4, a4, w);
++  a4 = pqv_sha256rnds2(a4, c4, _mm_shuffle_epi32(w, 0x0e));
++  m0[2] = pqv_sha256msg2(_mm_add_epi32(pqv_sha256msg1(m0[2], m0[3]), _mm_alignr_epi8(m0[1], m0[0], 4)), m0[1]);
++  w = _mm_add_epi32(m0[2], SLH_KW(14));
++  c0 = pqv_sha256rnds2(c0, a0, w);
++  a0 = pqv_sha256rnds2(a0, c0, _mm_shuffle_epi32(w, 0x0e));
++  m1[2] = pqv_sha256msg2(_mm_add_epi32(pqv_sha256msg1(m1[2], m1[3]), _mm_alignr_epi8(m1[1], m1[0], 4)), m1[1]);
++  w = _mm_add_epi32(m1[2], SLH_KW(14));
++  c1 = pqv_sha256rnds2(c1, a1, w);
++  a1 = pqv_sha256rnds2(a1, c1, _mm_shuffle_epi32(w, 0x0e));
++  m2[2] = pqv_sha256msg2(_mm_add_epi32(pqv_sha256msg1(m2[2], m2[3]), _mm_alignr_epi8(m2[1], m2[0], 4)), m2[1]);
++  w = _mm_add_epi32(m2[2], SLH_KW(14));
++  c2 = pqv_sha256rnds2(c2, a2, w);
++  a2 = pqv_sha256rnds2(a2, c2, _mm_shuffle_epi32(w, 0x0e));
++  m3[2] = pqv_sha256msg2(_mm_add_epi32(pqv_sha256msg1(m3[2], m3[3]), _mm_alignr_epi8(m3[1], m3[0], 4)), m3[1]);
++  w = _mm_add_epi32(m3[2], SLH_KW(14));
++  c3 = pqv_sha256rnds2(c3, a3, w);
++  a3 = pqv_sha256rnds2(a3, c3, _mm_shuffle_epi32(w, 0x0e));
++  m4[2] = pqv_sha256msg2(_mm_add_epi32(pqv_sha256msg1(m4[2], m4[3]), _mm_alignr_epi8(m4[1], m4[0], 4)), m4[1]);
++  w = _mm_add_epi32(m4[2], SLH_KW(14));
++  c4 = pqv_sha256rnds2(c4, a4, w);
++  a4 = pqv_sha256rnds2(a4, c4, _mm_shuffle_epi32(w, 0x0e));
++  m0[3] = pqv_sha256msg2(_mm_add_epi32(pqv_sha256msg1(m0[3], m0[0]), _mm_alignr_epi8(m0[2], m0[1], 4)), m0[2]);
++  w = _mm_add_epi32(m0[3], SLH_KW(15));
++  c0 = pqv_sha256rnds2(c0, a0, w);
++  a0 = pqv_sha256rnds2(a0, c0, _mm_shuffle_epi32(w, 0x0e));
++  m1[3] = pqv_sha256msg2(_mm_add_epi32(pqv_sha256msg1(m1[3], m1[0]), _mm_alignr_epi8(m1[2], m1[1], 4)), m1[2]);
++  w = _mm_add_epi32(m1[3], SLH_KW(15));
++  c1 = pqv_sha256rnds2(c1, a1, w);
++  a1 = pqv_sha256rnds2(a1, c1, _mm_shuffle_epi32(w, 0x0e));
++  m2[3] = pqv_sha256msg2(_mm_add_epi32(pqv_sha256msg1(m2[3], m2[0]), _mm_alignr_epi8(m2[2], m2[1], 4)), m2[2]);
++  w = _mm_add_epi32(m2[3], SLH_KW(15));
++  c2 = pqv_sha256rnds2(c2, a2, w);
++  a2 = pqv_sha256rnds2(a2, c2, _mm_shuffle_epi32(w, 0x0e));
++  m3[3] = pqv_sha256msg2(_mm_add_epi32(pqv_sha256msg1(m3[3], m3[0]), _mm_alignr_epi8(m3[2], m3[1], 4)), m3[2]);
++  w = _mm_add_epi32(m3[3], SLH_KW(15));
++  c3 = pqv_sha256rnds2(c3, a3, w);
++  a3 = pqv_sha256rnds2(a3, c3, _mm_shuffle_epi32(w, 0x0e));
++  m4[3] = pqv_sha256msg2(_mm_add_epi32(pqv_sha256msg1(m4[3], m4[0]), _mm_alignr_epi8(m4[2], m4[1], 4)), m4[2]);
++  w = _mm_add_epi32(m4[3], SLH_KW(15));
++  c4 = pqv_sha256rnds2(c4, a4, w);
++  a4 = pqv_sha256rnds2(a4, c4, _mm_shuffle_epi32(w, 0x0e));
++  SLH_WEND(0, w0, o0);
++  SLH_WEND(1, w1, o1);
++  SLH_WEND(2, w2, o2);
++  SLH_WEND(3, w3, o3);
++  SLH_WEND(4, w4, o4);
++}
++
++static inline void slh_x4w(const struct slh_mid *mid, uint32_t *w0, uint32_t *w1, uint32_t *w2,
+                     uint32_t *w3, uint8_t *o0, uint8_t *o1, uint8_t *o2, uint8_t *o3)
+ {
+   const __m128i bs_ = SLH_BSWAP;
+diff -ruN a/x86_64/verify.c b/x86_64/verify.c
+--- a/x86_64/verify.c	2026-12-25 16:25:56.533805620 -0600
++++ b/x86_64/verify.c	2026-12-25 20:11:52.591313437 -0600
+@@ -40,7 +40,7 @@
+   slh_store32(b + 60, 8 * (64 + 54));
+ }
+ 
+-/* The 35 chain ends of one layer, through four lanes, longest chain first;
++/* The 35 chain ends of one layer, through five lanes, longest chain first;
+  * a lane that finishes takes the next chain. Each chain's block stays in
+  * memory as message words and the kernel turns it into the next step's
+  * block itself, so a step is one kernel call. */
+@@ -51,9 +51,9 @@
+   const __m128i bs = SLH_BSWAP;
+   uint32_t wblk[SLH_LEN + 1][16] __attribute__((aligned(16)));
+   uint8_t blk[64], spare[SLH_N], d[SLH_LEN], left[SLH_LEN + 1];
+-  unsigned order[SLH_LEN + 1], n = 0, next = 0, v, i, l, busy = 4;
+-  unsigned lane[4];
+-  uint8_t *o[4];
++  unsigned order[SLH_LEN + 1], n = 0, next = 0, v, i, l, busy = 5;
++  unsigned lane[5];
++  uint8_t *o[5];
+   struct slh_adrs a = *wots;
+   struct slh_mid mid1 = *mid0;
+ 
+@@ -112,17 +112,16 @@
+       order[pos[d[i]]++] = i;
+     }
+   }
+-  for (l = 0; l < 4; l++)
++  for (l = 0; l < 5; l++)
+   {
+     lane[l] = next < n ? order[next++] : SLH_LEN;
+     o[l] = lane[l] != SLH_LEN ? out + lane[l] * SLH_N : spare;
+   }
+   while (busy)
+   {
+-    slh_x4w(&mid1, wblk[lane[0]], wblk[lane[1]], wblk[lane[2]], wblk[lane[3]], o[0], o[1], o[2],
+-            o[3]);
++    slh_x5w(&mid1, wblk[lane[0]], wblk[lane[1]], wblk[lane[2]], wblk[lane[3]], wblk[lane[4]], o[0], o[1], o[2], o[3], o[4]);
+     busy = 0;
+-    for (l = 0; l < 4; l++)
++    for (l = 0; l < 5; l++)
+     {
+       unsigned c = lane[l];
+       if (left[c] > 1)
+@@ -322,10 +321,108 @@
+   return _mm_unpacklo_epi64(a0, c0);
+ }
+ 
++/* T_l on SHA-NI with the whole schedule unrolled (cardanobikes). The
++ * message is known in full before the first block, so only the state
++ * chain is serial and the schedules run ahead of it. */
++static void slh_tlx(const struct slh_mid *mid, uint8_t out[SLH_N], const struct slh_adrs *a,
++                    const uint8_t *m, size_t len)
++{
++  const __m128i bs_ = SLH_BSWAP;
++  uint8_t b[22 + SLH_LEN * SLH_N + 9 + 64];
++  size_t n = 22 + len, blocks = (n + 9 + 63) / 64, k;
++  uint64_t bits = (uint64_t)(64 + n) * 8;
++  __m128i abef = mid->abef, cdgh = mid->cdgh;
++  slh_adrsc(b, a);
++  memcpy(b + 22, m, len);
++  memset(b + n, 0, blocks * 64 - n);
++  b[n] = 0x80;
++  for (k = 0; k < 8; k++)
++  {
++    b[blocks * 64 - 1 - k] = (uint8_t)(bits >> (8 * k));
++  }
++  for (k = 0; k < blocks; k++)
++  {
++    const uint8_t *p = b + 64 * k;
++    __m128i m0[4], a0 = abef, c0 = cdgh;
++    m0[0] = _mm_shuffle_epi8(_mm_loadu_si128((const __m128i *)(const void *)p), bs_);
++    m0[1] = _mm_shuffle_epi8(_mm_loadu_si128((const __m128i *)(const void *)(p + 16)), bs_);
++    m0[2] = _mm_shuffle_epi8(_mm_loadu_si128((const __m128i *)(const void *)(p + 32)), bs_);
++    m0[3] = _mm_shuffle_epi8(_mm_loadu_si128((const __m128i *)(const void *)(p + 48)), bs_);
++    {
++      const __m128i kw_ = SLH_KW(0);
++      SLH_QR(0, 0);
++    }
++    {
++      const __m128i kw_ = SLH_KW(1);
++      SLH_QR(0, 1);
++    }
++    {
++      const __m128i kw_ = SLH_KW(2);
++      SLH_QR(0, 2);
++    }
++    {
++      const __m128i kw_ = SLH_KW(3);
++      SLH_QR(0, 3);
++    }
++    {
++      const __m128i kw_ = SLH_KW(4);
++      SLH_QR(0, 4);
++    }
++    {
++      const __m128i kw_ = SLH_KW(5);
++      SLH_QR(0, 5);
++    }
++    {
++      const __m128i kw_ = SLH_KW(6);
++      SLH_QR(0, 6);
++    }
++    {
++      const __m128i kw_ = SLH_KW(7);
++      SLH_QR(0, 7);
++    }
++    {
++      const __m128i kw_ = SLH_KW(8);
++      SLH_QR(0, 8);
++    }
++    {
++      const __m128i kw_ = SLH_KW(9);
++      SLH_QR(0, 9);
++    }
++    {
++      const __m128i kw_ = SLH_KW(10);
++      SLH_QR(0, 10);
++    }
++    {
++      const __m128i kw_ = SLH_KW(11);
++      SLH_QR(0, 11);
++    }
++    {
++      const __m128i kw_ = SLH_KW(12);
++      SLH_QR(0, 12);
++    }
++    {
++      const __m128i kw_ = SLH_KW(13);
++      SLH_QR(0, 13);
++    }
++    {
++      const __m128i kw_ = SLH_KW(14);
++      SLH_QR(0, 14);
++    }
++    {
++      const __m128i kw_ = SLH_KW(15);
++      SLH_QR(0, 15);
++    }
++    abef = _mm_add_epi32(abef, a0);
++    cdgh = _mm_add_epi32(cdgh, c0);
++  }
++  slh_store16(out, abef, cdgh);
++}
++
+ static void slh_xmss_root4(const struct slh_hash *h, const struct slh_mid *mid0,
+                            uint8_t node[SLH_N], const uint8_t *sig, struct slh_adrs *a,
+                            uint32_t leaf)
+ {
++  (void)h;
+   uint8_t ends[SLH_LEN * SLH_N], digit[SLH_LEN], b[64];
+   unsigned j;
+   struct slh_mid mid1 = *mid0;
+@@ -334,7 +431,7 @@
+   slh_adrs_type(a, SLH_WOTS_HASH, leaf, 0, 0);
+   slh_wots_ends4(mid0, ends, sig, digit, a);
+   slh_adrs_type(a, SLH_WOTS_PK, leaf, 0, 0);
+-  slh_tl(h, node, a, ends, sizeof ends);
++  slh_tlx(mid0, node, a, ends, sizeof ends);
+   sig += SLH_LEN * SLH_N;
+   /* The authentication path with the node in registers: each H block is
+    * assembled from the node's words, the path node's and the address, so
+@@ -410,7 +507,7 @@
+   slh_adrs_type(&a, SLH_FORS_TREE, leaf, 0, 0);
+   slh_fors_roots4(&mid, roots, sig + SLH_SIG_FORS, index, &a);
+   slh_adrs_type(&a, SLH_FORS_ROOTS, leaf, 0, 0);
+-  slh_tl(&h, node, &a, roots, sizeof roots);
++  slh_tlx(&mid, node, &a, roots, sizeof roots);
+ 
+   for (i = 0; i < SLH_D; i++)
+   {

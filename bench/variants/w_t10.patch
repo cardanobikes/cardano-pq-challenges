@@ -1,0 +1,130 @@
+diff -ruN a/x86_64/verify.c b/x86_64/verify.c
+--- a/x86_64/verify.c	2026-12-25 16:25:56.533805620 -0600
++++ b/x86_64/verify.c	2026-12-25 20:10:59.480932466 -0600
+@@ -322,10 +322,108 @@
+   return _mm_unpacklo_epi64(a0, c0);
+ }
+ 
++/* T_l on SHA-NI with the whole schedule unrolled (cardanobikes). The
++ * message is known in full before the first block, so only the state
++ * chain is serial and the schedules run ahead of it. */
++static void slh_tlx(const struct slh_mid *mid, uint8_t out[SLH_N], const struct slh_adrs *a,
++                    const uint8_t *m, size_t len)
++{
++  const __m128i bs_ = SLH_BSWAP;
++  uint8_t b[22 + SLH_LEN * SLH_N + 9 + 64];
++  size_t n = 22 + len, blocks = (n + 9 + 63) / 64, k;
++  uint64_t bits = (uint64_t)(64 + n) * 8;
++  __m128i abef = mid->abef, cdgh = mid->cdgh;
++  slh_adrsc(b, a);
++  memcpy(b + 22, m, len);
++  memset(b + n, 0, blocks * 64 - n);
++  b[n] = 0x80;
++  for (k = 0; k < 8; k++)
++  {
++    b[blocks * 64 - 1 - k] = (uint8_t)(bits >> (8 * k));
++  }
++  for (k = 0; k < blocks; k++)
++  {
++    const uint8_t *p = b + 64 * k;
++    __m128i m0[4], a0 = abef, c0 = cdgh;
++    m0[0] = _mm_shuffle_epi8(_mm_loadu_si128((const __m128i *)(const void *)p), bs_);
++    m0[1] = _mm_shuffle_epi8(_mm_loadu_si128((const __m128i *)(const void *)(p + 16)), bs_);
++    m0[2] = _mm_shuffle_epi8(_mm_loadu_si128((const __m128i *)(const void *)(p + 32)), bs_);
++    m0[3] = _mm_shuffle_epi8(_mm_loadu_si128((const __m128i *)(const void *)(p + 48)), bs_);
++    {
++      const __m128i kw_ = SLH_KW(0);
++      SLH_QR(0, 0);
++    }
++    {
++      const __m128i kw_ = SLH_KW(1);
++      SLH_QR(0, 1);
++    }
++    {
++      const __m128i kw_ = SLH_KW(2);
++      SLH_QR(0, 2);
++    }
++    {
++      const __m128i kw_ = SLH_KW(3);
++      SLH_QR(0, 3);
++    }
++    {
++      const __m128i kw_ = SLH_KW(4);
++      SLH_QR(0, 4);
++    }
++    {
++      const __m128i kw_ = SLH_KW(5);
++      SLH_QR(0, 5);
++    }
++    {
++      const __m128i kw_ = SLH_KW(6);
++      SLH_QR(0, 6);
++    }
++    {
++      const __m128i kw_ = SLH_KW(7);
++      SLH_QR(0, 7);
++    }
++    {
++      const __m128i kw_ = SLH_KW(8);
++      SLH_QR(0, 8);
++    }
++    {
++      const __m128i kw_ = SLH_KW(9);
++      SLH_QR(0, 9);
++    }
++    {
++      const __m128i kw_ = SLH_KW(10);
++      SLH_QR(0, 10);
++    }
++    {
++      const __m128i kw_ = SLH_KW(11);
++      SLH_QR(0, 11);
++    }
++    {
++      const __m128i kw_ = SLH_KW(12);
++      SLH_QR(0, 12);
++    }
++    {
++      const __m128i kw_ = SLH_KW(13);
++      SLH_QR(0, 13);
++    }
++    {
++      const __m128i kw_ = SLH_KW(14);
++      SLH_QR(0, 14);
++    }
++    {
++      const __m128i kw_ = SLH_KW(15);
++      SLH_QR(0, 15);
++    }
++    abef = _mm_add_epi32(abef, a0);
++    cdgh = _mm_add_epi32(cdgh, c0);
++  }
++  slh_store16(out, abef, cdgh);
++}
++
+ static void slh_xmss_root4(const struct slh_hash *h, const struct slh_mid *mid0,
+                            uint8_t node[SLH_N], const uint8_t *sig, struct slh_adrs *a,
+                            uint32_t leaf)
+ {
++  (void)h;
+   uint8_t ends[SLH_LEN * SLH_N], digit[SLH_LEN], b[64];
+   unsigned j;
+   struct slh_mid mid1 = *mid0;
+@@ -334,7 +432,7 @@
+   slh_adrs_type(a, SLH_WOTS_HASH, leaf, 0, 0);
+   slh_wots_ends4(mid0, ends, sig, digit, a);
+   slh_adrs_type(a, SLH_WOTS_PK, leaf, 0, 0);
+-  slh_tl(h, node, a, ends, sizeof ends);
++  slh_tlx(mid0, node, a, ends, sizeof ends);
+   sig += SLH_LEN * SLH_N;
+   /* The authentication path with the node in registers: each H block is
+    * assembled from the node's words, the path node's and the address, so
+@@ -410,7 +508,7 @@
+   slh_adrs_type(&a, SLH_FORS_TREE, leaf, 0, 0);
+   slh_fors_roots4(&mid, roots, sig + SLH_SIG_FORS, index, &a);
+   slh_adrs_type(&a, SLH_FORS_ROOTS, leaf, 0, 0);
+-  slh_tl(&h, node, &a, roots, sizeof roots);
++  slh_tlx(&mid, node, &a, roots, sizeof roots);
+ 
+   for (i = 0; i < SLH_D; i++)
+   {
