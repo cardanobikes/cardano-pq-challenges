@@ -1,2 +1,2 @@
-rec ramosn-sha2-fourlane
-n1 ramosn-sha2-fourlane bench/variants/f_n1.patch
+rec ramosn-shake-stride
+r1 ramosn-shake-stride bench/variants/k_r1.patch
