@@ -429,8 +429,21 @@ diff -ruN a/x86_64/sha256x.h b/x86_64/sha256x.h
    __m128i m0[4], m1[4], a0, a1, c0, c1;
 diff -ruN a/x86_64/verify.c b/x86_64/verify.c
 --- a/x86_64/verify.c	2026-12-25 20:26:53.715470471 -0600
-+++ b/x86_64/verify.c	2026-12-25 21:42:01.542632709 -0600
-@@ -67,6 +67,16 @@
++++ b/x86_64/verify.c	2026-12-25 22:41:33.706145137 -0600
+@@ -8,6 +8,12 @@
+  * - T_l: hash concatenated roots and chain ends in place, carrying ABEF
+  *   and CDGH between blocks. H_msg keeps the reference implementation.
+  *
++ * Builds on ramosn-sha2-fourlane (ramosn: four WOTS chains held in SHA
++ * registers, in-place T_l, direct pair packing), itself on
++ * cardanobikes-sha-words. Added here (cardanobikes): the fixed words of a
++ * chain block's schedule computed once per chain, FORS trees climbed in
++ * registers, and narrower chain kernels once the chains run out.
++ *
+  * Derived from pq-code-package/slhdsa-c @ 4d41884 (Copyright (c) The slhdsa-c
+  * project authors), reduced to the verify of one parameter set. See NOTICE.
+  * SPDX-License-Identifier: Apache-2.0 OR ISC OR MIT
+@@ -67,6 +73,16 @@
    slh_store16(out, a0, c0);
  }
  
@@ -447,7 +460,7 @@ diff -ruN a/x86_64/verify.c b/x86_64/verify.c
  /* Dispatch the longest remaining chain whenever a lane becomes free.
   * Between completions the kernel feeds back its digests internally. */
  static void slh_wots_ends4(const struct slh_mid *mid0, uint8_t out[SLH_LEN * SLH_N],
-@@ -75,7 +85,7 @@
+@@ -75,7 +91,7 @@
  {
    struct slh_mid mid = *mid0;
    struct slh_wots_lane lane[4];
@@ -456,7 +469,7 @@ diff -ruN a/x86_64/verify.c b/x86_64/verify.c
    uint8_t d[SLH_LEN], adr[22];
    __m128i prefix;
  
-@@ -102,53 +112,46 @@
+@@ -102,53 +118,46 @@
    {
      order[count[d[i]]++] = i;
    }
@@ -541,7 +554,7 @@ diff -ruN a/x86_64/verify.c b/x86_64/verify.c
      }
    }
  }
-@@ -183,18 +186,322 @@
+@@ -183,18 +192,322 @@
    *w3 = _mm_or_si128(pad, slh_pair_tail(right));
  }
  
@@ -871,7 +884,7 @@ diff -ruN a/x86_64/verify.c b/x86_64/verify.c
    struct slh_mid mid1 = *mid0;
  
    slh_adrsc(prefix, fors);
-@@ -203,46 +510,22 @@
+@@ -203,46 +516,22 @@
    for (t0 = 0; t0 < SLH_K; t0 += 4)
    {
      unsigned g = SLH_K - t0 < 4 ? SLH_K - t0 : 4;
