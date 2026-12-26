@@ -1,4 +1,4 @@
 rec cardanobikes-sha-words
-tl cardanobikes-sha-words bench/variants/w_t10.patch
+l4h cardanobikes-sha-words bench/variants/w_t18.patch
+l5h cardanobikes-sha-words bench/variants/w_t17.patch
 l5 cardanobikes-sha-words bench/variants/w_t15.patch
-l6 cardanobikes-sha-words bench/variants/w_t16.patch
