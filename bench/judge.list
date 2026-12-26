@@ -1,3 +1,1 @@
-rec cardanobikes-sha-lanes
-sw cardanobikes-sha-lanes bench/variants/t7.patch
-n9 cardanobikes-sha-lanes bench/variants/t9.patch
+rec cardanobikes-sha-words
