@@ -1,4 +1,5 @@
 #!/bin/bash
-# Microbench: AVX2 x4 Keccak alone, scalar alone, and both in one round loop.
-H=$(cd "$(dirname "$0")" && pwd); cd $H
-gcc -O2 -mavx2 -I. k5b.c keccak_x4i_avx2.S -o /tmp/k5b 2>&1 | head -3 && /tmp/k5b | head -4 | sed 's/^/prof /'
+# Phase profile of the SHA2 record (benchmark only).
+H=$(cd "$(dirname "$0")" && pwd); CH=$1; cd $H
+$CH/judge/bin/cases --raw workload 1000 > /tmp/wl.bin || exit 0
+gcc -std=gnu99 -O2 -fno-jump-tables -march=x86-64 -mtune=generic -mavx2 -msha -mbmi -mbmi2 -madx -Iinclude src/x86_64/verify.c drv9.c -o /tmp/d9p && /tmp/d9p /tmp/wl.bin | tail -2 | sed 's/^/prof /'
