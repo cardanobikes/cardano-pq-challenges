@@ -1,2 +1,2 @@
-rec ramosn-shake-stride
-r1 ramosn-shake-stride bench/variants/k_r1.patch
+rec lisicky-shake-fifth
+u4 @u4
