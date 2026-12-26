@@ -20,6 +20,10 @@ while read -r n sub over; do
   if [ -n "${over:-}" ]; then (cd $W/t_$n/src && patch -p1 -s < $H/../$over) || { echo "overpatch $n failed"; exit 1; }; fi
   names+=($n)
 done < $H/judge.list
+if [ -n "${VERIFY:-}" ] && [ "${SHARD:-1}" = 1 ]; then
+  rm -rf $C/candidate/src; cp -r $W/t_$VERIFY/src $C/candidate/src
+  (cd $C && ./build.sh > $W/vb.json 2>&1 && CB_SEED=4242 ./verifier/run > $W/ver.json 2>&1); echo "verify $VERIFY rc=$?"; tail -c 600 $W/ver.json; echo
+fi
 SH=${SHARD:-1}
 for i in 1 2; do seed=$((SH*1000+i))
   for n in "${names[@]}"; do
