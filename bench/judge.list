@@ -1,3 +1,3 @@
 rec ramosn-sha2-fourlane
 n1 ramosn-sha2-fourlane bench/variants/f_n1.patch
-n2 ramosn-sha2-fourlane bench/variants/f_n2.patch
+n3 ramosn-sha2-fourlane bench/variants/f_n3.patch
