@@ -11,11 +11,14 @@ CH=${CH:-$(cat $H/challenge 2>/dev/null || echo mldsa44-verify)}
 C=$W/up/challenges/$CH
 echo "challenge $CH"
 (cd $C && ./setup.sh > $W/setup.json 2> $W/setup.err) || { tail -5 $W/setup.err; cat $W/setup.json; exit 1; }
+[ -f $H/pre.sh ] && bash $H/pre.sh
+[ -n "${PREONLY:-}" ] && exit 0
 [ -x $H/slhprof/run.sh ] && $H/slhprof/run.sh $C
 names=()
 while read -r n sub over; do
   [ -z "$n" ] && continue
   rm -rf $W/t_$n; cp -r $C/baseline $W/t_$n
+  case $sub in @*) rm -rf $W/t_$n/src; tar xzf $H/tr/${sub#@}.tgz -C $W/t_$n src; names+=($n); continue;; esac
   (cd $W/t_$n && patch -p1 -s < $C/submissions/$sub.patch) || { echo "patch $n failed"; exit 1; }
   if [ -n "${over:-}" ]; then (cd $W/t_$n/src && patch -p1 -s < $H/../$over) || { echo "overpatch $n failed"; exit 1; }; fi
   names+=($n)
