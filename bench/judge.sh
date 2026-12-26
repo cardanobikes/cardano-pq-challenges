@@ -21,7 +21,7 @@ while read -r n sub over; do
   names+=($n)
 done < $H/judge.list
 if [ -n "${VERIFY:-}" ] && [ "${SHARD:-1}" = 1 ]; then
-  rm -rf $C/candidate/src; cp -r $W/t_$VERIFY/src $C/candidate/src
+  rm -rf $C/candidate/src; mkdir -p $C/candidate; cp -r $W/t_$VERIFY/src $C/candidate/src
   (cd $C && ./build.sh > $W/vb.json 2>&1 && CB_SEED=4242 ./verifier/run > $W/ver.json 2>&1); echo "verify $VERIFY rc=$?"; tail -c 600 $W/ver.json; echo
 fi
 SH=${SHARD:-1}
