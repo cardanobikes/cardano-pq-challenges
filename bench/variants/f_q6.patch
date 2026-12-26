@@ -1,0 +1,250 @@
+diff -ruN a/x86_64/sha256x.h b/x86_64/sha256x.h
+--- a/x86_64/sha256x.h	2026-12-25 20:26:53.715384460 -0600
++++ b/x86_64/sha256x.h	2026-12-25 20:27:18.191208809 -0600
+@@ -252,32 +252,49 @@
+   d##L = _mm_unpackhi_epi64(_mm_add_epi32(a##L, mid->abef),                            \
+                              _mm_add_epi32(c##L, mid->cdgh))
+ 
+-/* Advance the four independent chains up to the next lane refill. */
+-static void slh_x4w(const struct slh_mid *mid, __m128i prefix, struct slh_wots_lane lane[4],
++/* Advance the 6 independent chains up to the next lane refill (cardanobikes, after ramosn's four-lane kernel). */
++static void slh_x6w(const struct slh_mid *mid, __m128i prefix, struct slh_wots_lane lane[6],
+                     unsigned steps)
+ {
+   const __m128i first = _mm_setr_epi8(-1,-1,-1,-1,6,7,-1,-1,2,3,4,5,14,15,0,1);
+   const __m128i last = _mm_setr_epi8(10,11,12,13,-1,-1,8,9,-1,-1,-1,-1,-1,-1,-1,-1);
+   const __m128i pad = _mm_set_epi32(0, 0, 0x8000, 0);
+   const __m128i tail = _mm_set_epi32(8 * (64 + 38), 0, 0, 0);
+-  uint64_t k0 = lane[0].address, k1 = lane[1].address;
+-  uint64_t k2 = lane[2].address, k3 = lane[3].address;
+-  __m128i d0 = lane[0].value, d1 = lane[1].value;
+-  __m128i d2 = lane[2].value, d3 = lane[3].value;
++  uint64_t k0 = lane[0].address;
++  __m128i d0 = lane[0].value;
++  uint64_t k1 = lane[1].address;
++  __m128i d1 = lane[1].value;
++  uint64_t k2 = lane[2].address;
++  __m128i d2 = lane[2].value;
++  uint64_t k3 = lane[3].address;
++  __m128i d3 = lane[3].value;
++  uint64_t k4 = lane[4].address;
++  __m128i d4 = lane[4].value;
++  uint64_t k5 = lane[5].address;
++  __m128i d5 = lane[5].value;
+   _mm256_zeroupper();
+   do
+   {
+-    __m128i m0[4], m1[4], m2[4], m3[4], a0, a1, a2, a3, c0, c1, c2, c3;
++    __m128i m0[4], a0, c0;
++    __m128i m1[4], a1, c1;
++    __m128i m2[4], a2, c2;
++    __m128i m3[4], a3, c3;
++    __m128i m4[4], a4, c4;
++    __m128i m5[4], a5, c5;
+     SLH_WLOAD(0);
+     SLH_WLOAD(1);
+     SLH_WLOAD(2);
+     SLH_WLOAD(3);
++    SLH_WLOAD(4);
++    SLH_WLOAD(5);
+     {
+       const __m128i kw_ = SLH_KW(1);
+       SLH_QR(0, 1);
+       SLH_QR(1, 1);
+       SLH_QR(2, 1);
+       SLH_QR(3, 1);
++      SLH_QR(4, 1);
++      SLH_QR(5, 1);
+     }
+     {
+       const __m128i kw_ = SLH_KW(2);
+@@ -285,6 +302,8 @@
+       SLH_QR(1, 2);
+       SLH_QR(2, 2);
+       SLH_QR(3, 2);
++      SLH_QR(4, 2);
++      SLH_QR(5, 2);
+     }
+     {
+       const __m128i kw_ = SLH_KW(3);
+@@ -292,6 +311,8 @@
+       SLH_QR(1, 3);
+       SLH_QR(2, 3);
+       SLH_QR(3, 3);
++      SLH_QR(4, 3);
++      SLH_QR(5, 3);
+     }
+     {
+       const __m128i kw_ = SLH_KW(4);
+@@ -299,6 +320,8 @@
+       SLH_QR(1, 4);
+       SLH_QR(2, 4);
+       SLH_QR(3, 4);
++      SLH_QR(4, 4);
++      SLH_QR(5, 4);
+     }
+     {
+       const __m128i kw_ = SLH_KW(5);
+@@ -306,6 +329,8 @@
+       SLH_QR(1, 5);
+       SLH_QR(2, 5);
+       SLH_QR(3, 5);
++      SLH_QR(4, 5);
++      SLH_QR(5, 5);
+     }
+     {
+       const __m128i kw_ = SLH_KW(6);
+@@ -313,6 +338,8 @@
+       SLH_QR(1, 6);
+       SLH_QR(2, 6);
+       SLH_QR(3, 6);
++      SLH_QR(4, 6);
++      SLH_QR(5, 6);
+     }
+     {
+       const __m128i kw_ = SLH_KW(7);
+@@ -320,6 +347,8 @@
+       SLH_QR(1, 7);
+       SLH_QR(2, 7);
+       SLH_QR(3, 7);
++      SLH_QR(4, 7);
++      SLH_QR(5, 7);
+     }
+     {
+       const __m128i kw_ = SLH_KW(8);
+@@ -327,6 +356,8 @@
+       SLH_QR(1, 8);
+       SLH_QR(2, 8);
+       SLH_QR(3, 8);
++      SLH_QR(4, 8);
++      SLH_QR(5, 8);
+     }
+     {
+       const __m128i kw_ = SLH_KW(9);
+@@ -334,6 +365,8 @@
+       SLH_QR(1, 9);
+       SLH_QR(2, 9);
+       SLH_QR(3, 9);
++      SLH_QR(4, 9);
++      SLH_QR(5, 9);
+     }
+     {
+       const __m128i kw_ = SLH_KW(10);
+@@ -341,6 +374,8 @@
+       SLH_QR(1, 10);
+       SLH_QR(2, 10);
+       SLH_QR(3, 10);
++      SLH_QR(4, 10);
++      SLH_QR(5, 10);
+     }
+     {
+       const __m128i kw_ = SLH_KW(11);
+@@ -348,6 +383,8 @@
+       SLH_QR(1, 11);
+       SLH_QR(2, 11);
+       SLH_QR(3, 11);
++      SLH_QR(4, 11);
++      SLH_QR(5, 11);
+     }
+     {
+       const __m128i kw_ = SLH_KW(12);
+@@ -355,6 +392,8 @@
+       SLH_QR(1, 12);
+       SLH_QR(2, 12);
+       SLH_QR(3, 12);
++      SLH_QR(4, 12);
++      SLH_QR(5, 12);
+     }
+     {
+       const __m128i kw_ = SLH_KW(13);
+@@ -362,6 +401,8 @@
+       SLH_QR(1, 13);
+       SLH_QR(2, 13);
+       SLH_QR(3, 13);
++      SLH_QR(4, 13);
++      SLH_QR(5, 13);
+     }
+     {
+       const __m128i kw_ = SLH_KW(14);
+@@ -369,6 +410,8 @@
+       SLH_QR(1, 14);
+       SLH_QR(2, 14);
+       SLH_QR(3, 14);
++      SLH_QR(4, 14);
++      SLH_QR(5, 14);
+     }
+     {
+       const __m128i kw_ = SLH_KW(15);
+@@ -376,20 +419,28 @@
+       SLH_QR(1, 15);
+       SLH_QR(2, 15);
+       SLH_QR(3, 15);
++      SLH_QR(4, 15);
++      SLH_QR(5, 15);
+     }
+     SLH_WEND(0);
+     SLH_WEND(1);
+     SLH_WEND(2);
+     SLH_WEND(3);
++    SLH_WEND(4);
++    SLH_WEND(5);
+   } while (--steps);
+   lane[0].value = d0;
+-  lane[1].value = d1;
+-  lane[2].value = d2;
+-  lane[3].value = d3;
+   lane[0].address = k0;
++  lane[1].value = d1;
+   lane[1].address = k1;
++  lane[2].value = d2;
+   lane[2].address = k2;
++  lane[3].value = d3;
+   lane[3].address = k3;
++  lane[4].value = d4;
++  lane[4].address = k4;
++  lane[5].value = d5;
++  lane[5].address = k5;
+ }
+ 
+ /* Four blocks given as message words; dout[l] gets the digest's A, B, C,
+diff -ruN a/x86_64/verify.c b/x86_64/verify.c
+--- a/x86_64/verify.c	2026-12-25 20:26:53.715470471 -0600
++++ b/x86_64/verify.c	2026-12-25 20:27:18.191442198 -0600
+@@ -74,7 +74,7 @@
+                            const struct slh_adrs *wots)
+ {
+   struct slh_mid mid = *mid0;
+-  struct slh_wots_lane lane[4];
++  struct slh_wots_lane lane[6];
+   unsigned count[16] = {0}, order[SLH_LEN], n = 0, next = 0, i;
+   uint8_t d[SLH_LEN], adr[22];
+   __m128i prefix;
+@@ -102,7 +102,7 @@
+   {
+     order[count[d[i]]++] = i;
+   }
+-  for (i = 0; i < 4; i++)
++  for (i = 0; i < 6; i++)
+   {
+     lane[i].left = 0;
+     lane[i].chain = SLH_LEN;
+@@ -110,7 +110,7 @@
+   for (;;)
+   {
+     unsigned steps = 16;
+-    for (i = 0; i < 4; i++)
++    for (i = 0; i < 6; i++)
+     {
+       struct slh_wots_lane *l = &lane[i];
+       if (l->left == 0)
+@@ -145,8 +145,8 @@
+     {
+       break;
+     }
+-    slh_x4w(&mid, prefix, lane, steps);
+-    for (i = 0; i < 4; i++)
++    slh_x6w(&mid, prefix, lane, steps);
++    for (i = 0; i < 6; i++)
+     {
+       lane[i].left -= steps;
+     }

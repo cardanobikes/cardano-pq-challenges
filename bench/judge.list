@@ -1,4 +1,3 @@
-rec cardanobikes-sha-words
-l4h cardanobikes-sha-words bench/variants/w_t18.patch
-l5h cardanobikes-sha-words bench/variants/w_t17.patch
-l5 cardanobikes-sha-words bench/variants/w_t15.patch
+rec ramosn-sha2-fourlane
+f5 ramosn-sha2-fourlane bench/variants/f_q5.patch
+f6 ramosn-sha2-fourlane bench/variants/f_q6.patch
