@@ -15,6 +15,6 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-      - run: if [ -x bench/judge.sh ]; then VERIFY=n5 SHARD=${{ matrix.shard }} bench/judge.sh | tee out.txt; else ROUNDS=9 bench/run.sh | tee out.txt; fi
+      - run: if [ -x bench/judge.sh ]; then VERIFY=n1 SHARD=${{ matrix.shard }} bench/judge.sh | tee out.txt; else ROUNDS=9 bench/run.sh | tee out.txt; fi
       - run: |
           { echo "### shard ${{ matrix.shard }}"; echo '```'; grep "Model name" out.txt || true; grep -A12 "== profile" out.txt || true; grep "^co " out.txt || true; grep "^phase " out.txt || true; grep "speedup vs rec" out.txt || true; grep "^judge " out.txt || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
