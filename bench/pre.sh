@@ -1,1 +1,1 @@
-bash $(dirname $0)/tr/alt.sh lf 2
+for t in lf u1; do echo "phase $t"; bash $(dirname $0)/tr/phase.sh $t; done
